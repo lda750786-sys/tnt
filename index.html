@@ -504,7 +504,16 @@ function chooseById(list,key){
  return list.find(v=>voiceId(v)===key)||list.find(v=>!remote(v)&&v.voiceURI===key)
 }
 function pickVoice(isN){
- if(!isN)return localEnglish()
+ if(!isN){
+  const primary=localEnglish()
+  if(!model.scene)return primary
+  const other=voices().find(v=>!remote(v)&&/^en(-|_|$)/i.test(v.lang)&&v.voiceURI!==primary?.voiceURI)
+  const alternate=model.scene.channel==='daily'?idx%2:[[1,3,5],[3],[0,2,4]][model.scene.i]?.includes(idx)
+  if(primary)return (alternate&&other)||primary
+  // System fallback only for unmodified public scripts.
+  if(model.scene.data[2][idx]?.[0]===cur().en&&window.speechSynthesis)return {lang:'en-US',name:'系统英语',system:true}
+  return null
+ }
  const list=chineseVoices(),v=chooseById(list,cfg.voice)
  if(v&&(!remote(v)||approvedVoice===voiceId(v)))return v
  return bestLocal(list)
@@ -985,7 +994,7 @@ function favorite(){
 }
 
 let wanted='TNT',undoRows=null
-function stopPreview(){voiceSheet=null;stopTest();if(preview){try{preview.stop()}catch{}preview.disconnect();preview=null}}
+function stopPreview(){stopStudio();voiceSheet=null;stopTest();if(preview){try{preview.stop()}catch{}preview.disconnect();preview=null}}
 function dialog(title,body){
  halt();stopPreview();$('notice').hidden=true;byId('modalTitle',title)
  $('content').innerHTML=body+'<div class="error" role="alert" id="error"></div>'
@@ -994,7 +1003,7 @@ function dialog(title,body){
 }
 function close(){stopPreview();$('dialog').close()}
 $('close').onclick=close
-$('dialog').addEventListener('close',stopPreview)
+$('dialog').addEventListener('close',()=>{if(!$('dialog').open)stopPreview()})
 function field(id,title,value,attrs=''){return '<label class="field">'+title+'<input id="'+id+'" value="'+esc(value)+'" '+attrs+'></label>'}
 function num(id,t,v,min,max,step=.1){return field(id,t,v,'type="number" min="'+min+'" max="'+max+'" step="'+step+'"')}
 function select(id,title,choices,v){return '<label class="field">'+title+'<select id="'+id+'">'+choices.map(([value,txt])=>'<option value="'+esc(value)+'" '+(value==v?'selected':'')+'>'+esc(txt)+'</option>').join('')+'</select></label>'}
@@ -1047,6 +1056,8 @@ function startJob(msg){
 function finishJob(j){if(job!==j)return false;job=null;$('job').hidden=true;return true}
 $('cancelJob').onclick=abortJob
 function useModel(newModel,m,i=0){
+ if(model?.edition)lastNews={m:model,mode,idx}
+ if(model?.scene)sceneMemory[model.scene.id]={rows:model.rows,idx,mode}
  if(!newModel.excerpt)localBank=null
  model=newModel;only=false;undoRows=null;wanted=m
  const pos=clamp(i,0,model.rows.length-1)
@@ -1213,10 +1224,10 @@ async function generateChinese(){
 function guide(){
  dialog('练习指南',
  '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
- '<h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。选话题可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
+ '<h3>三个频道</h3><p>新闻英语练习原声，日常对话和教师英语用设备上的英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。到期后在「表达库」复习。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。选话题可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
  '<h3>TNT　双语聆听</h3><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
- '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。此模式不录音。</p>'+
+ '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。常规播放不录音。点字幕下的「录音对比」可单独录一句，并自动按原声、我的录音的顺序回听。</p>'+
  '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。三篇预设新闻的原译文可选瑶瑶（女声）和康康（男声）。康康的轻快版缩短了长停顿，保留原音高。首次使用需联网加载配音。自定义译文可试用系统普通话，系统可能联网处理文字。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
  '<p>自动切分依据音量和停顿。若一句被拆成两段，请调大句间停顿，或点击铅笔合并。遇到连读、音乐或嘈杂录音，建议用带时间轴的字幕。</p>'+
  '<p>点击步骤可以从该处开始，点击原声波形可以定位。示例用浏览器语音朗读，时长和声形为示意。导入后显示实际音频波形。</p>'+
@@ -1257,6 +1268,7 @@ function choices(speed){
  })
 }
 function sliceDialog(){
+ if(model.scene)return scenePicker()
  if(model.edition)return openNews()
  if(model.excerpt&&localBank)return openMine(false)
  if(model.demo)return importDialog([], '示例已按句配好。导入自己的音频后就可以调整切分。')
@@ -1424,6 +1436,7 @@ function waveFile(rows){
  return new Blob(chunks,{type:'audio/wav'})
 }
 function saveDialog(){
+ if(model.scene)return tip(writeOwn(model.scene.id,{idx,mode,rows:model.rows})?'已在本机保存本课进度、字幕和收藏。':'本机存储不可用。')
  if(model.edition)return saveStory()
  const rows=only?model.rows.filter(s=>s.fav):model.rows
  const canWav=s=>!model.demo&&(mode==='TMTT'||!!s.n)
@@ -1891,6 +1904,7 @@ function updateBar(){
  $('slice').innerHTML=model.edition?icon('list')+'选题':icon('cut')+'切分'
  $('slice').title=model.edition?'选择新闻':'调整切分'
  $('save').innerHTML=icon('save')+(model.edition?'保存进度':'保存练习')
+ updateStudio()
 }
 function showTopics(){
  if(!$('newsList'))return
@@ -1991,7 +2005,7 @@ async function loadSeed(){
  }catch{}
 }
 function bootNews(){
- $('chooseStory').onclick=openNews
+ $('chooseStory').onclick=()=>model.scene?scenePicker():openNews()
  $('whole').onclick=wholeStory
  $('myTopics').onclick=()=>openMine(false)
  for(const ev of ['pointerdown','keydown','drop','input','click'])host.addEventListener(ev,()=>{touched=true},{capture:true,once:true})
@@ -2100,7 +2114,566 @@ function bind(){
   const watcher=new ResizeObserver(()=>{landscape();drawWave()});watcher.observe($('cover'));watcher.observe($('wave'))
  }else window.addEventListener('resize',()=>{landscape();drawWave()})
 }
-bind();observeVoices();bootNews();landscape()
+mount.querySelector("style").textContent+="\nmain.shell{padding-top:15px}\n.studioBar,.stations,.studioTools,.sentenceTools,.studioTitle,.takeActions,.takePanel,.tokens,.grades{display:flex;align-items:center;gap:6px}\n.studioBar,.studioTitle{justify-content:space-between}\n.studioBar{margin-bottom:12px}\n.stations{border-radius:13px;background:#e6ecf7;padding:4px;gap:2px}\n.stations button,.studioTools button{color:#51617d;min-height:40px}\n.stations button{padding-inline:22px}\n.stations button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #13377919;color:#254fdb;font-weight:700}\n.studioTools svg{color:var(--blue)}\n.studioTools small{background:#e4ebff;color:#244dcf;border-radius:6px;padding:2px 6px;font-size:.78rem}\n#dueLabel{color:#08755e;background:#d5f5e8}\n.sentenceTools{justify-content:center;gap:12px;margin:0 0 14px}\n.sentenceTools button{background:#edf3ff;color:#2851cc;padding:7px 13px;font-size:.87rem;gap:6px}\n.sentenceTools svg{width:17px;height:17px}\n.sentenceTools button:hover{background:#dbe7ff}\n#capture{background:#e8f6f3;color:#10735e}\n#capture:hover{background:#d3f0e9}\n.mainpart .lines{min-height:clamp(98px,13vh,140px);padding:10px 0 12px}\n.studioInfo,.chunkRow small{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}\n.prompt{padding:12px 0;border-bottom:1px solid var(--edge)}\n.prompt strong,.reference,.recall,.chunkRow,.suggestions button{overflow-wrap:anywhere;white-space:normal}\n.prompt strong{display:block;font-size:1.11rem;line-height:1.45;margin:4px 0 7px}\n.prompt b,.prompt button,.prompt summary{font-size:.83rem;color:#345dc8}\n.prompt button{background:var(--cloud);padding:7px 10px}\n.prompt button[aria-pressed=true]{background:#e5f8ee;color:#087456}\n.prompt summary{cursor:pointer;color:#65768d}\n.suggestions button,.chunkRow{width:100%;align-items:flex-start;flex-direction:column;text-align:left;gap:3px;margin-top:8px;padding:12px;border:1px solid var(--edge)}\n.suggestions span,.chunkRow span{color:#536885;font-weight:400;font-size:.9rem}\n.chunkRow b,.suggestions b{font-size:1.04rem;color:#264fbd}\n.tokens{flex-wrap:wrap;gap:4px;margin:12px 0}\n.tokens button{background:var(--cloud);white-space:normal;overflow-wrap:anywhere;padding:6px 8px}\n.tokens button[aria-pressed=true]{background:#2856dc;color:white}\n.recall{text-align:center;margin:25px 0;font-size:1.35rem}\n.grades{margin:18px 0 12px}\n.grades button{flex:1;flex-direction:column;background:#edf3ff;color:#3258ca;gap:3px}\n.grades button:first-child{background:#fff1ef;color:#ad4431}\n.grades button:last-child{background:#e1f6ef;color:#087456}\n#clearTake,#removeCard{color:#b33337}\n.reference{font-size:1.16rem;font-weight:600;line-height:1.45;margin-bottom:18px}\n.takePanel{background:#f1f5ff;border-radius:12px;margin-bottom:10px;padding:8px;gap:8px;color:#315bda}\n.takePanel.mine{background:#edf9f6;color:#067761}\n.takePanel button{min-width:95px;display:grid;grid-template-columns:20px auto;gap:3px 6px}\n.takePanel small{grid-column:2;font-variant-numeric:tabular-nums}\n.takePanel canvas{flex:1;width:0;height:50px;min-width:0}\n.takeActions,.studioTitle{flex-wrap:wrap}\n.takeActions button:not(#clearTake){flex:1}\n#recordTake.recording{background:#c33141}\n#takeState{min-height:28px}\n@media(max-width:710px){\n .studioBar{flex-direction:column;gap:5px;margin-bottom:6px}\n .studioTools,.stations{width:100%}\n .studioTools button,.stations button{flex:1;padding:6px 3px;min-height:36px;font-size:.86rem;gap:5px}\n .studioTools button svg{width:17px}\n main.shell{padding-top:9px}\n .sentenceTools{margin-bottom:12px}\n .mainpart .lines{min-height:94px}\n .deck .art{height:124px}\n .takeActions button,.studioTitle button{font-size:.84rem;padding-inline:8px}\n #content{padding:17px}\n}\n@media(max-width:360px){\n .studioTools button svg{display:none}\n .takeActions button,.studioTitle button{font-size:.8rem;padding-inline:6px}\n .takePanel button{min-width:76px}\n}\n\n@media(min-width:791px) and (max-height:960px){\n .top{height:60px}\n main.shell{padding-top:10px}\n .studioBar,.newsBar{margin-bottom:9px}\n .newsBar{padding-block:6px}\n .deck .art{height:clamp(105px,16vh,154px)}\n .deck .modes{height:56px}\n .deck .mainpart{padding-block:12px 16px}\n .deck .lines{min-height:92px}\n .deck .wavebox{margin-top:12px}\n #wave{height:clamp(38px,6vh,60px)}\n .deck .controls{margin-top:9px}\n}\n"
+
+// Topics are a bilingual script, three discussion prompts and transferable English chunks.
+const scenes = {
+ daily:[
+  ['迟到了，怎么改约？','约时间',[
+   ['Hey, are we still on for lunch at twelve?','嗨，我们还按原计划十二点吃午饭吗？'],
+   ['I’m running a little late. My bus just got here.','我要晚一点到了，公交车才刚来。'],
+   ['No worries. How long do you think you’ll be?','没事。你觉得还要多久？'],
+   ['About twenty minutes. Could we push it back to twelve thirty?','大概二十分钟。我们能推迟到十二点半吗？'],
+   ['Sure. I’ll put our names down while I wait.','好。我等你的时候先去排个号。'],
+   ['Thanks! I’ll text you when I’m around the corner.','谢谢！我快到的时候给你发消息。']
+  ],['Why do they need to change their lunch plans?','How late is too late to keep a friend waiting?','You’ve missed your bus. What voice message would you leave a friend?'],[
+   ['Are we still on for','确认原计划是否照常','Are we still on for Friday night?'],
+   ['I’m running a little late','委婉告知要迟到','I’m running a little late, so go ahead without me.'],
+   ['Could we push it back to','商量把时间往后推','Could we push it back to four?']
+  ]],
+  ['咖啡点错了，怎么开口？','礼貌协商',[
+   ['Sorry, I think there’s been a mix-up.','不好意思，我想可能弄错了。'],
+   ['Oh, what did you order?','哦，您点的是什么？'],
+   ['I asked for an iced latte, but this one’s hot.','我要的是冰拿铁，但这杯是热的。'],
+   ['My mistake. I can make you another one.','是我弄错了。我再给您做一杯。'],
+   ['Thanks. Would you mind making it decaf as well?','谢谢。能麻烦您顺便换成低因的吗？'],
+   ['Of course. It’ll be ready in a minute.','当然可以，马上就好。']
+  ],['What went wrong with the order?','How does the customer avoid sounding accusatory?','Your takeaway order is missing an item. What would you say?'],[
+   ['I think there’s been a mix-up','委婉指出可能弄错了','I think there’s been a mix-up with my booking.'],
+   ['I asked for','说明原来的要求','I asked for a window seat.'],
+   ['Would you mind','礼貌地请人帮忙，后接动词 -ing','Would you mind checking the receipt?']
+  ]],
+  ['忙不过来，怎么婉拒？','设定边界',[
+   ['Could you cover my shift tomorrow morning?','明天上午你能替我上班吗？'],
+   ['I’d love to, but I’ve got a class at nine.','我倒是想帮忙，可我九点有课。'],
+   ['What about the afternoon?','那下午呢？'],
+   ['I can do two to four, if that helps.','如果能帮上忙，我两点到四点有空。'],
+   ['That would be a huge help. I’ll ask Jo about the morning.','那可帮大忙了。上午我再问问乔。'],
+   ['Great. Just let me know by tonight.','好，今晚之前告诉我就行。']
+  ],['Which part of the shift can the second speaker cover?','When is it better to turn down a request completely?','A friend needs help on a busy day. How would you set a limit?'],[
+   ['I’d love to, but','先表达意愿，再婉拒','I’d love to, but I’ve already made plans.'],
+   ['if that helps','给出一个可能有用的替代方案','I can send you my notes, if that helps.'],
+   ['That would be a huge help','表达感激','That would be a huge help. Thanks for offering.']
+  ]],
+  ['没听清，怎样接着聊？','澄清信息',[
+   ['Let’s meet by the west entrance, across from the bakery.','我们在西门碰头吧，就在面包店对面。'],
+   ['Sorry, I didn’t catch that last part.','不好意思，最后那部分我没听清。'],
+   ['The bakery. It’s right next to the bus stop.','面包店，就在公交站旁边。'],
+   ['Just to make sure, do you mean the one on King Street?','确认一下，你说的是国王街上的那家吗？'],
+   ['That’s the one. I’ll be carrying a blue bag.','对，就是那家。我会拎着一个蓝色的包。'],
+   ['Got it. I’ll keep an eye out for you.','明白了。我会留意找你的。']
+  ],['Where will they meet, and how will they recognize each other?','What makes the second question more useful than simply saying “Sorry”?','You missed a room number on the phone. How would you check it?'],[
+   ['I didn’t catch','表示没听清某个信息','I didn’t catch your name.'],
+   ['Just to make sure','再次确认细节','Just to make sure, is this the right train?'],
+   ['keep an eye out for','留意寻找','Could you keep an eye out for my keys?']
+  ]]
+ ],
+ teacher:[
+  ['追问学生的判断依据','课堂追问',[
+   ['How do you think the girl feels here?','你觉得女孩这时是什么心情？'],
+   ['I think she’s nervous.','我觉得她很紧张。'],
+   ['What makes you say that?','你为什么这么说？'],
+   ['She keeps checking the time.','她一直在看时间。'],
+   ['Can you point to another clue in the text?','你能再从文中找出一条线索吗？'],
+   ['She reads the same message three times.','她把同一条消息读了三遍。'],
+   ['Good catch. Who can build on that idea?','观察得很仔细。谁能接着说说？']
+  ],['Which details support the student’s interpretation?','Why might a teacher ask for a second clue?','A student says the girl is excited. How would you explore both readings?'],[
+   ['What makes you say that','追问判断的依据','You think he’s joking. What makes you say that?'],
+   ['Can you point to','请学生指出具体证据','Can you point to a line that shows a change?'],
+   ['Who can build on','邀请同伴接着补充','Who can build on Mei’s answer?']
+  ]],
+  ['带学生做骑楼导览','活动指令',[
+   ['Choose one person to stay with your design.','选一位同学留下来介绍你们的设计。'],
+   ['Everyone else, move one group to the right.','其他同学向右移动一组。'],
+   ['As you listen, note down one feature the group kept.','听的时候，记下这个组保留的一处特色。'],
+   ['Do we need to write down every detail?','我们需要把每个细节都记下来吗？'],
+   ['Just one feature. Then ask how people use it today.','只记一处。然后问问大家今天怎么使用它。'],
+   ['Before we start, who can walk us through the first step?','开始之前，谁能给大家说说第一步怎么做？']
+  ],['What do visitors need to find out about each design?','Which instruction would you demonstrate instead of explaining?','Your class looks confused. How would you give the instructions again?'],[
+   ['Choose one person to','指定一人承担任务','Choose one person to report back.'],
+   ['As you listen','布置听中任务','As you listen, circle the words you hear.'],
+   ['walk us through','请对方分步说明','Could you walk us through your solution?']
+  ]],
+  ['学生卡住时，给一点提示','解释与反馈',[
+   ['I know what I mean, but I can’t think of the word.','我心里明白，但想不起那个词了。'],
+   ['Take your time. Can you describe what it does?','慢慢来。你能描述一下它有什么用吗？'],
+   ['It keeps people dry when it rains.','下雨的时候，它能给人挡雨。'],
+   ['So it gives people shelter. Is that what you mean?','所以它能给人遮风挡雨。你是这个意思吗？'],
+   ['Yes. The arcades give people shelter.','对，骑楼下的廊道能给人遮风挡雨。'],
+   ['Exactly. Now try putting that in your own words.','没错。现在试试用自己的话说一遍。']
+  ],['How does the teacher help the student find the word?','When would you give a student the word directly?','A learner forgets the word “recycle.” What hint would you give?'],[
+   ['Take your time','让对方不必着急','Take your time. We can wait.'],
+   ['Is that what you mean','确认自己是否理解对方','You want a quieter room. Is that what you mean?'],
+   ['in your own words','用自己的话表达','Explain the rule in your own words.']
+  ]]
+ ]
+}
+const newsPractice=[
+ [['What did Google initially tell schools about turning off AI features?','Who should decide whether AI summaries appear in school searches, and why?','How would you teach students to check an AI summary against the original source?'],[
+ ['turn off','关闭某项功能','Can we turn off notifications during class?'],
+ ['without parental consent','未经家长同意','We never share student photos without parental consent.'],
+ ['reach a settlement','达成和解','The two sides finally managed to reach a settlement.']]],
+ [['What issues did the leaders discuss at the summit?','Which issue would you put first on the agenda, and why?','How would you help two students disagree respectfully?'],[
+ ['at the top of the agenda','列为首要议题','Student safety is at the top of the agenda.'],
+ ['call for','呼吁采取行动','Parents are calling for shorter school days.'],
+ ['push back against','反对某项提议','Many teachers pushed back against the plan.']]],
+ [['What will the new agency do that the existing one doesn’t?','How should a country balance privacy and security?','How would you explain the difference between privacy and secrecy to a class?'],[
+ ['set up','成立或建立','We could set up a reading club.'],
+ ['make informed decisions','作出有依据的决定','Reliable information helps us make informed decisions.'],
+ ['have more control over','对某事有更多掌控权','Students want to have more control over their time.']]]
+]
+
+
+const channels={news:'新闻英语',daily:'日常对话',teacher:'教师英语'}
+const dayNumber=()=>Math.floor((Date.now()+28800000)/86400000)
+const dateText=d=>new Date(d*86400000).toISOString().slice(0,10)
+const currentChannel=()=>model.scene?.channel||(model.edition?'news':'local')
+const lessonID=()=>model.scene?.id||model.edition?.stem||['local',model.title,model.rows.length,model.rows.at(-1).b].join('|')
+const focusKey=()=>JSON.stringify([dayNumber(),lessonID()])
+const talkData=()=>{
+ const value=readOwn('questions',{})
+ return value?.id===dateText(dayNumber())?value:{id:dateText(dayNumber()),done:{}}
+}
+const doneToday=()=>talkData().done[focusKey()]||[]
+const dailyVariants=[
+ ['Which detail would you include in a one-sentence summary?','Which part of the story would you like to know more about, and why?','How would you explain this story to a teenager in thirty seconds?'],
+ ['What changed, and who is affected?','Whose perspective is missing from the story?','How would you start a class discussion about this topic?'],
+ ['Which two details best explain what happened?','What might happen next, and what makes you think so?','Where have you seen a similar situation in your own life?'],
+ ['How does the speaker introduce the main issue?','What is the most surprising detail, and why?','What would you ask the speaker if you could meet them?']
+]
+const dayNumberAtLaunch=Date.UTC(2026,11,29)/86400000
+function practice(){
+ const d=dayNumber(), sc=model.scene, n=seedNames.indexOf(model.edition?.stem)
+ const [questions,chunks]=sc?sc.data.slice(3):newsPractice[n]||[dailyVariants[d%4],[
+  ['What stands out to me is','强调最引人注意的地方','What stands out to me is how quickly things changed.'],
+  ['from my point of view','引出自己的看法','From my point of view, we need more evidence.'],
+  ['It reminds me of','联系自己的经历','It reminds me of my first day at school.']
+ ]]
+ const rotation=(d-dayNumberAtLaunch+30000)%3
+ let q=questions.slice()
+ if(sc){
+  const variants=[
+   q,
+   ['What problem are the speakers trying to solve, and how do they go about it?',
+    'Which line would you rephrase to make it sound more natural to you?',
+    'How would you use “'+chunks[1][0]+'” in a different situation?'],
+   ['What does the second speaker need from the first?',
+    'Which line makes it easier for the other person to respond, and why?',
+    sc.channel==='teacher'?'How would you adapt this exchange for a student who is afraid to speak?':'Imagine the other person is a stranger. How would you start the conversation?']
+  ]
+  q=variants[rotation]
+ }else if(n>=0){
+  const followups=[
+   [['What can schools now do that Google initially said would be difficult?','Should search tools for children have different default settings? Why?','A student trusts the first answer on a search page. What would you ask them to check?'],
+    ['What did the FTC accuse Google of doing without permission?','How much control should parents have over the AI tools their children use?','How would you explain the difference between a settlement and an admission of wrongdoing?']],
+   [['What did the leaders say about competition in AI?','How could countries work together on AI while still competing?','What AI rule would you propose for your own school?'],
+    ['How did some leaders respond to Russia’s criticism of sanctions?','What makes a direct question effective in a debate?','How would you respond to a classmate whose view differs from yours?']],
+   [['Which risks does the report say Canada wants to anticipate?','What kinds of oversight would you want to see?','What would you ask a journalist covering this policy?'],
+    ['Why does the speaker mention other countries’ decisions?','Which of the risks in the report concerns you most?','How could you explain the purpose of this agency without using the word “intelligence”?']]
+  ]
+  if(rotation)q=followups[n][rotation-1]
+ }else if(model.edition){
+  const topic=titleFor(model.rows,false)
+  q[0]=['What does the report tell us about','Which detail helps explain the story about','What did you learn about','How does the presenter introduce the topic of'][d%4]+' “'+topic+'”?'
+ }
+ return {q,chunks}
+}
+const lastScene={},sceneMemory={}
+let lastNews=null,practiceDay=dayNumber()
+function openScene(channel,i){
+ const data=scenes[channel][i],id=channel+'-'+i
+ const saved=sceneMemory[id]||readOwn(id,{})
+ let elapsed=0
+ const rows=data[2].map(([en,zh],j)=>{
+  const a=elapsed
+  elapsed=fixed(a+Math.max(1.65,en.split(' ').length*.355+.45))
+  return {a,b:elapsed,en:saved.rows?.[j]?.en??en,zh:saved.rows?.[j]?.zh??zh,fav:!!saved.rows?.[j]?.fav}
+ })
+ lastScene[channel]=i
+ useModel({title:data[0],scene:{channel,id,i,data},rows,demo:true,tracks:[],stride:1,cut:{...cutDefaults}},saved.mode||'TNT',saved.idx||0)
+}
+function scenePicker(){
+ const {channel,i}=model.scene
+ dialog(channels[channel],'<div class="nList">'+scenes[channel].map(([title,tag,rows],j)=>
+ '<button class="headItem" data-scene="'+j+'" aria-pressed="'+(j===i)+'"><span class="itemBody"><b>'+title+'</b><small>'+tag+' · '+rows.length+' 句</small></span>'+icon('play')+'</button>').join('')+'</div><p>原创练习，英文使用设备语音示范。可在「录音对比」中跟读。</p>')
+ all('[data-scene]').forEach(b=>b.onclick=()=>{close();if(i!==+b.dataset.scene)openScene(channel,+b.dataset.scene)})
+}
+function switchChannel(k){
+ if(k===currentChannel())return model.scene?scenePicker():openNews()
+ if(!model.demo&&!confirm('切换后会离开本地练习。若需要保留修改，请先取消并保存练习。继续切换吗？'))return
+ if(k==='news'){
+  if(lastNews)useModel(lastNews.m,lastNews.mode,lastNews.idx)
+  else openStory(bookshelf[0])
+ }else openScene(k,lastScene[k]??dayNumber()%scenes[k].length)
+}
+function updateStudio(){
+ const scene=model.scene, channel=currentChannel()
+ all('[data-channel]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.channel===channel)))
+ $('station').innerHTML=scene?scene.data[1]:model.edition?'CNN <em>10</em>':'本地练习'
+ if(scene){
+  byId('newsDate',pad(scene.i+1)+' / '+pad(scenes[channel].length))
+  byId('newsStatus','原创情境 · 设备朗读')
+  byId('kind',channels[channel]+' · '+scene.data[1])
+  $('slice').innerHTML=icon('list')+'选题';$('slice').title='选择情境'
+  $('save').innerHTML=icon('save')+'保存进度'
+ }else if(!model.edition){
+  byId('newsDate','');byId('newsStatus','自选音频')
+ }
+ byId('chooseStory',scene?'换情境':model.edition?'选话题':'选新闻')
+ refreshCounts()
+}
+function refreshCounts(){
+ const n=cards().filter(c=>c.due<=dayNumber()).length
+ byId('dueLabel',n?'待复习 '+n:'')
+ $('dueLabel').hidden=!n
+ byId('qCount',doneToday().length+'/3')
+}
+function discussion(){
+ const {q,chunks}=practice(), done=doneToday(), date=dateText(dayNumber())
+ dialog('每日三问','<div class="studioInfo">'+date+' · '+esc(model.title)+'</div>'+
+ q.map((t,i)=>'<section class="prompt"><div class="row studioTitle"><b>0'+(i+1)+'　'+['理解','观点','联系实际'][i]+'</b><button data-done="'+i+'" aria-pressed="'+done.includes(i)+'">'+(done.includes(i)?'✓ 已回答':'标记已答')+'</button></div><strong lang="en">'+esc(t)+'</strong><details><summary>表达提示</summary>'+esc(['In a nutshell, …','The way I see it, …','If I were in that situation, …'][i])+'</details></section>').join('')+
+ '<h3>试着用上这些语块</h3>'+suggestions(chunks)+'<p>点语块查看例句，加入个人表达库。进度按北京时间每日更新。</p>')
+ all('[data-done]').forEach(b=>b.onclick=()=>{
+  if(date!==dateText(dayNumber()))return discussion()
+  const state=talkData(), key=focusKey(), i=+b.dataset.done
+  const list=state.done[key]||[]
+  const yes=!list.includes(i)
+  state.done[key]=yes?[...list,i]:list.filter(j=>j!==i)
+  if(!writeOwn('questions',state))return tip('无法保存答题进度，请检查浏览器存储。')
+  b.setAttribute('aria-pressed',yes);b.textContent=yes?'✓ 已回答':'标记已答';refreshCounts()
+ })
+ bindSuggestions(chunks,discussion)
+}
+function initStudio(){
+ $('newsBar').insertAdjacentHTML('beforebegin','<div class="studioBar"><div class="stations" role="group" aria-label="英语频道">'+Object.entries(channels).map(([k,v])=>'<button data-channel="'+k+'">'+v+'</button>').join('')+'</div><div class="studioTools"><button id="questions">'+icon('voice')+'每日三问 <small id="qCount"></small></button><button id="bank">'+icon('book')+'表达库 <small id="dueLabel" hidden></small></button></div></div>')
+ mount.querySelector('.nMeta b').id='station'
+ $('lines').insertAdjacentHTML('afterend','<div class="sentenceTools"><button id="compare">'+icon('mic')+'录音对比</button><button id="capture">'+icon('pen')+'摘录语块</button></div>')
+ all('[data-channel]').forEach(b=>b.onclick=()=>switchChannel(b.dataset.channel))
+ $('questions').onclick=discussion;$('bank').onclick=bank
+ $('capture').onclick=()=>chunkForm()
+ $('compare').onclick=compareDialog
+ const tickDay=()=>{
+  if(dayNumber()===practiceDay)return
+  practiceDay=dayNumber()
+  refreshCounts()
+  if($('dialog').open&&$('content').querySelector('[data-done]'))discussion()
+ }
+ setInterval(tickDay,30000)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&disposeStudio)close();else if(!document.hidden)tickDay()})
+ window.addEventListener('storage',refreshCounts)
+}
+
+
+const cardKey='chunks:1'
+const normalizeChunk=s=>s.trim().toLowerCase().replace(/[’‘]/g,"'").replace(/[.?!…,]+$/,'').replace(/\s+/g,' ')
+function cards(){
+ const list=readOwn(cardKey,[])
+ return Array.isArray(list)?list:[]
+}
+function saveCards(list){
+ if(!writeOwn(cardKey,list)){tip('无法写入本机，检查浏览器存储空间后重试。');return false}
+ refreshCounts();return true
+}
+function suggestions(items){
+ return '<div class="suggestions">'+items.map(([en,zh],i)=>'<button data-suggest="'+i+'"><b lang="en">'+esc(en)+'</b><span>'+esc(zh)+'</span></button>').join('')+'</div>'
+}
+function bindSuggestions(items,back){
+ all('[data-suggest]').forEach(b=>b.onclick=()=>{
+  const [text,hint,example]=items[+b.dataset.suggest]
+  const existing=cards().find(c=>normalizeChunk(c.text)===normalizeChunk(text))
+  chunkForm(existing||{text,hint,example},back)
+ })
+}
+function chunkForm(card={},back){
+ const editing=!!card.id, fromLine=!card.text
+ const quote=fromLine?cur().en||'':card.quote||''
+ const words=quote.split(/\s+/).filter(Boolean)
+ const items=practice().chunks
+ dialog(editing?'编辑语块':'摘录语块',
+ (fromLine&&words.length?'<div class="studioInfo">点首词，再点末词，选取连续语块</div><div class="tokens">'+words.map((word,i)=>'<button data-word="'+i+'">'+esc(word)+'</button>').join('')+'</div>':'')+
+ field('chunkText','英文语块',card.text||'','maxlength="160" placeholder="如 make the most of"')+
+ field('chunkHint','中文提示或使用情境',card.hint||'','maxlength="200" placeholder="如 充分利用某个机会"')+
+ field('chunkExample','迁移例句（可选）',card.example||'','maxlength="500" placeholder="试着换个场景说一句"')+
+ (quote&&!fromLine?'<p>原句 · '+esc(quote)+'</p>':'')+
+ '<div class="actions">'+(editing?'<button id="removeCard">删除</button>':'')+'<button id="backCard">返回</button><button class="primary" id="saveCard">'+(editing?'保存修改':'加入表达库')+'</button></div>'+
+ (fromLine?'<h3>本课推荐 · 3 个语块</h3>'+suggestions(items):''))
+ let start=null
+ all('[data-word]').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.word, a=Math.min(start??i,i), z=Math.max(start??i,i)
+  start=start===null?i:null
+  all('[data-word]').forEach((el,j)=>el.setAttribute('aria-pressed',j>=a&&j<=z))
+  $('chunkText').value=words.slice(a,z+1).join(' ').replace(/^[“"(]+|[,.!?”":;)]+$/g,'')
+ })
+ $('backCard').onclick=back||close
+ if(fromLine)bindSuggestions(items,()=>chunkForm())
+ if(editing)$('removeCard').onclick=()=>{
+  if(confirm('删除这个语块和它的复习记录吗？')&&saveCards(cards().filter(c=>c.id!==card.id)))bank()
+ }
+ $('saveCard').onclick=()=>{
+  const text=$('chunkText').value.trim().replace(/\s+/g,' '),hint=$('chunkHint').value.trim(),example=$('chunkExample').value.trim()
+  if((text.match(/[a-z]+(?:[’'-][a-z]+)*/ig)||[]).length<2||text.length>160)return tip('请摘录由两个或更多英文单词组成的语块。')
+  if(!hint)return tip('写下中文提示或情境，复习时用它回想英文。')
+  const list=cards(),old=list.find(c=>c.id===card.id)
+  if(editing&&!old)return tip('此条已被删除，请返回表达库。')
+  if(list.some(c=>c.id!==card.id&&normalizeChunk(c.text)===normalizeChunk(text)))return tip('这个语块已在表达库里。')
+  const today=dayNumber()
+  const item=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),title:model.title,quote,line:fromLine?idx+1:null,stage:0,due:today+1,base:today}
+  Object.assign(item,{text,hint,example})
+  if(!old)list.unshift(item)
+  if(!saveCards(list))return
+  if(back)back()
+  else {close();tip('已加入表达库 · 明天首次复习')}
+ }
+}
+function bank(){
+ const list=cards(), n=list.filter(c=>c.due<=dayNumber()).length
+ dialog('个人表达库','<div class="studioTitle row"><b>'+list.length+' 个语块 · 今日到期 '+n+'</b><button class="primary" id="review" '+(n?'':'disabled')+'>开始复习</button></div>'+
+ '<p>按第 1、3、7、14、30 天复习，之后每 30 天巩固。只保存在本浏览器。</p>'+
+ '<div class="row studioTitle"><button id="newCard" class="alt">＋ 添加语块</button>'+(list.length?'<button id="backupCards">导出备份</button>':'')+'<button id="readCards">导入备份</button><input id="cardsFile" hidden type="file" accept=".json"></div>'+
+ (list.length?field('findCard','搜索','','type="search" placeholder="输入英文或中文"'):'')+
+ '<div id="savedCards"></div>'+(list.length?'':'<p>播放时点「摘录语块」，或从本课推荐中选一个开始。</p><h3>本课推荐</h3>'+suggestions(practice().chunks)))
+ $('newCard').onclick=()=>chunkForm({},bank)
+ $('review').onclick=()=>review()
+ if(!list.length)bindSuggestions(practice().chunks,bank)
+ $('readCards').onclick=()=>$('cardsFile').click()
+ $('cardsFile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  try{
+   if(file.size>5000000)throw Error()
+   const data=JSON.parse(await file.text())
+   if(!Array.isArray(data)||data.some(c=>!c||typeof c.text!=='string'||typeof c.hint!=='string'||!c.hint.trim()||!Number.isInteger(c.due)||Math.abs(c.due)>100000||!Number.isInteger(c.stage)||c.stage<0||c.stage>5||!Number.isInteger(c.base)||Math.abs(c.base)>100000))throw Error()
+   const allCards=cards(),seen=new Set(allCards.map(c=>normalizeChunk(c.text))),before=allCards.length
+   for(const c of data){
+    const key=normalizeChunk(c.text)
+    if(seen.has(key)||!key.includes(' '))continue
+    seen.add(key)
+    allCards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),text:c.text,hint:c.hint,example:String(c.example||''),title:String(c.title||''),quote:String(c.quote||''),line:Number(c.line)||null,stage:c.stage,due:c.due,base:c.base})
+   }
+   if(!$('savedCards'))return
+   if(saveCards(allCards)){bank();tip('已合并 '+(allCards.length-before)+' 条，自动跳过重复语块。')}
+  }catch{tip('请选择由表达库导出的 JSON 备份。')}
+ }
+ if(!list.length)return
+ $('backupCards').onclick=()=>download(new Blob([JSON.stringify(cards())],{type:'application/json'}),'Echo-chunks-'+dateText(dayNumber())+'.json')
+ function display(){
+  const q=normalizeChunk($('findCard').value)
+  $('savedCards').innerHTML=list.map((c,i)=>normalizeChunk([c.text,c.hint,c.example,c.title].join(' ')).includes(q)?
+   '<button class="chunkRow" data-card="'+i+'"><b>'+esc(c.text)+'</b><span>'+esc(c.hint)+'</span><small>'+(c.due<=dayNumber()?'今日复习':dateText(c.due)+' 复习')+' · '+esc(c.title)+(c.line?' · 第 '+esc(c.line)+' 句':'')+'</small></button>':'').join('')||'<p>没有匹配的语块。</p>'
+  all('[data-card]').forEach(b=>b.onclick=()=>chunkForm(list[+b.dataset.card],bank))
+ }
+ $('findCard').oninput=display;display()
+}
+const intervals=[1,3,7,14,30]
+function schedule(c,grade,today){
+ if(grade==='again'){c.stage=0;c.base=today;c.due=today+1}
+ else if(grade==='hard'){c.due=today+1;c.base=c.due-intervals[Math.min(c.stage,4)]}
+ else{
+  c.base=today-intervals[Math.min(4,c.stage)]
+  c.stage=Math.min(5,c.stage+1)
+  c.due=c.stage===5?today+30:c.base+intervals[c.stage]
+ }
+ return c
+}
+function review(){
+ const today=dayNumber(),queue=cards().filter(c=>c.due<=today).sort((a,b)=>a.due-b.due)
+ if(!queue.length){bank();tip('今天的语块复习完成了。');return}
+ const c=queue[0]
+ dialog('间隔复习','<div class="studioInfo">还剩 '+queue.length+' 个 · 先说出英文，再换个场景造句</div><h2 class="recall">'+esc(c.hint)+'</h2><button id="reveal" class="primary wide">查看语块</button><div id="answer"></div><button id="stopReview" class="wide">返回表达库</button>')
+ $('stopReview').onclick=bank
+ $('reveal').onclick=()=>{
+  $('reveal').hidden=true
+  $('answer').innerHTML='<h2 class="recall">'+esc(c.text)+'</h2>'+(c.example?'<p>迁移例句 · '+esc(c.example)+'</p>':'')+(c.quote?'<p>来源原句 · '+esc(c.quote)+'</p>':'')+
+  '<div class="grades">'+[['again','忘了'],['hard','有点难'],['good','会用了']].map(([k,label])=>'<button data-grade="'+k+'">'+label+'<small>'+(schedule({...c},k,today).due-today)+' 天后</small></button>').join('')+'</div>'
+  all('[data-grade]').forEach(b=>b.onclick=()=>{
+   const list=cards(),item=list.find(v=>v.id===c.id)
+   if(!item||item.due!==c.due)return review()
+   schedule(item,b.dataset.grade,dayNumber())
+   if(saveCards(list))review()
+  })
+ }
+}
+
+
+let disposeStudio=null
+function stopStudio(){
+ const done=disposeStudio
+ disposeStudio=null
+ if(done)done()
+}
+function takeStore(key,action,blob){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('echo-practice-v1',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('takes')
+  req.onerror=req.onblocked=()=>reject(Error('无法打开录音库'))
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('takes',action==='get'?'readonly':'readwrite')
+   const store=tx.objectStore('takes')
+   const op=action==='put'?store.put(blob,key):store[action](key)
+   tx.oncomplete=()=>{db.close();resolve(op.result)}
+   tx.onabort=()=>{db.close();reject(tx.error)}
+  }
+ })
+}
+function plotTake(canvas,buf,start,len,span,color){
+ const data=buf.getChannelData(0),rate=buf.sampleRate
+ const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+ g.clearRect(0,0,w,h)
+ g.fillStyle=color
+ const bars=Math.max(1,Math.round(w/5*len/span))
+ const values=[]
+ for(let i=0;i<bars;i++){
+  const a=Math.floor(rate*(start+len*i/bars)),b=Math.floor(rate*(start+len*(i+1)/bars))
+  let peak=0
+  for(let j=Math.max(0,a);j<b&&j<data.length;j++)peak=Math.max(peak,Math.abs(data[j]))
+  values.push(peak)
+ }
+ const scale=(h-4)/Math.max(.01,...values)
+ values.forEach((v,i)=>{const height=Math.max(2,v*scale);g.fillRect(5*i,(h-height)/2,3,height)})
+}
+function compareDialog(){
+ const m=model,line=cur(),synthetic=m.demo&&!m.edition
+ const label=synthetic?'示范':'原声'
+ const key=JSON.stringify([lessonID(),idx,m.edition?null:m.demo?line.en:line.a,m.demo?null:line.b])
+ dialog('录音对比 · 第 '+pad(idx+1)+' 句',
+ '<div class="reference">'+esc(cfg.screen==='hide'?'盲听练习':line.en||line.zh||m.title)+'</div>'+
+ '<div class="takePanel"><button id="listenRef">'+icon('play')+label+'<small id="lenRef"></small></button><canvas width="600" height="76" id="waveRef" aria-label="'+label+'波形"></canvas></div>'+
+ '<div class="takePanel mine"><button id="listenMine" disabled>'+icon('play')+'我的<small id="lenMine"></small></button><canvas width="600" height="76" id="waveMine" aria-label="我的录音波形"></canvas></div>'+
+ '<p id="takeState" role="status">先听'+label+'，再录一句。结束后自动对比。</p>'+
+ '<div class="takeActions"><button id="recordTake" class="primary">开始录音</button><button class="alt" id="pairTake" disabled>'+label+' → 我的</button><button id="clearTake" disabled>删除</button></div>'+
+ '<p class="hint">'+(synthetic?'示范由设备朗读，不显示模拟波形。':'两条波形使用相同的时间刻度，可对照停顿和节奏。')+'每句只保留最近一次录音，最长 60 秒。录音仅存此浏览器，不上传。关闭窗口会放弃正在录的内容。</p>')
+ const active=()=>disposeStudio===dispose&&$('dialog').open
+ let take=null,stream=null,rec=null,node=null,utter=null,clock=0,timeout=0,seq=0,busy=false,revision=0
+ const ref=$('listenRef'),mine=$('listenMine'),pair=$('pairTake'),mic=$('recordTake'),del=$('clearTake')
+ const status=t=>{if(active())byId('takeState',t)}
+ function stopSound(){
+  seq++
+  clearTimeout(timeout)
+  if(node){node.onended=null;try{node.stop()}catch{}node.disconnect();node=null}
+  if(utter){utter.onend=utter.onerror=null;speechSynthesis.cancel();utter=null}
+ }
+ function release(){
+  clearInterval(clock)
+  if(stream)stream.getTracks().forEach(t=>t.stop())
+  stream=null
+ }
+ function dispose(){
+  stopSound()
+  if(rec){rec.onstop=rec.onerror=null;if(rec.state!=='inactive')try{rec.stop()}catch{}}
+  release()
+ }
+ disposeStudio=dispose
+ function display(){
+  if(!active())return
+  ref.disabled=busy
+  mine.disabled=pair.disabled=del.disabled=busy||!take
+  mic.disabled=busy&&rec?.state!=='recording'
+  mic.classList.toggle('recording',rec?.state==='recording')
+  mic.textContent=rec?.state==='recording'?'结束录音':take?'重新录音':'开始录音'
+  const t=m.tracks[line.track||0],len=line.b-line.a,span=Math.max(t?len:0,take?.duration||0,.1)
+  byId('lenRef',synthetic?'':len.toFixed(1)+'s')
+  byId('lenMine',take?take.duration.toFixed(1)+'s':'')
+  if(t)plotTake($('waveRef'),t.buffer,line.a-(t.origin||0),len,span,'#3761e8')
+  if(take)plotTake($('waveMine'),take,0,take.duration,span,'#098d79')
+  else $('waveMine').getContext('2d').clearRect(0,0,600,76)
+ }
+ async function play(which,thenMine=false){
+  stopSound()
+  const id=seq, valid=()=>active()&&seq===id
+  const done=()=>{
+   if(!valid())return
+   clearTimeout(timeout)
+   if(thenMine)timeout=setTimeout(()=>{if(valid())play('mine')},350)
+   else status('播放完毕。留意重音、停顿和容易漏掉的小词。')
+  }
+  try{
+   const ctx=initAudio()
+   if(which==='mine'){
+    status('正在播放我的录音')
+    node=ctx.createBufferSource();node.buffer=take;node.connect(ctx.destination);node.onended=done;node.start()
+   }else if(synthetic){
+    const v=pickVoice(false)
+    if(!v||!line.en)throw Error()
+    status('正在朗读示范')
+    utter=utterance(line.en,v,1,false)
+    utter.onend=done
+    utter.onerror=()=>{if(valid()){stopSound();status('请检查设备的英语朗读语音。')}}
+    timeout=setTimeout(()=>{if(valid()){stopSound();status('设备朗读超时，请重试。')}},Math.max(15000,line.en.length*180))
+    speechSynthesis.speak(utter)
+   }else{
+    status('正在加载原声…')
+    if(m.edition)await ensureSpeech(m,ctx)
+    if(!valid())return
+    display();status('正在播放原声 · 1.0×')
+    node=playClip(ctx,line,ctx.currentTime,1);node.onended=done
+   }
+  }catch{if(valid())status(synthetic?'本机没有可用的英语语音。':'原声暂时不可用，请检查网络后重试。')}
+ }
+ ref.onclick=()=>play('ref');mine.onclick=()=>play('mine');pair.onclick=()=>play('ref',true)
+ del.onclick=async()=>{
+  if(!confirm('删除本句的录音？'))return
+  revision++;stopSound();busy=true;display()
+  try{await takeStore(key,'delete');take=null;status('本句录音已删除。')}
+  catch{status('删除失败，请检查浏览器存储权限。')}
+  busy=false;display()
+ }
+ async function decodeTake(blob){
+  return initAudio().decodeAudioData(await blob.arrayBuffer())
+ }
+ mic.onclick=async()=>{
+  if(rec?.state==='recording'){rec.stop();release();display();return}
+  if(busy)return
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status('请在支持录音的浏览器中通过 HTTPS 打开本页。')
+  stopSound();busy=true;display();status('等待麦克风授权…')
+  try{
+   initAudio()
+   const input=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false})
+   if(!active()){input.getTracks().forEach(t=>t.stop());return}
+   stream=input
+   const chunks=[]
+   rec=new MediaRecorder(stream)
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+   rec.onerror=()=>{
+    rec.onstop=null;release();rec=null;busy=false;display();status('录音中断，请重试。')
+   }
+   rec.onstop=async()=>{
+    release()
+    const blob=new Blob(chunks,{type:rec.mimeType||chunks[0]?.type})
+    rec=null
+    if(!active())return
+    status('正在处理录音…')
+    try{
+     const buffer=await decodeTake(blob)
+     if(!active())return
+     if(buffer.duration<.25)throw Error()
+     revision++;take=buffer
+     await takeStore(key,'put',blob).catch(()=>{throw Error('storage')})
+     if(active())play('ref',true)
+    }catch(e){status(e.message==='storage'?'存储不可用，本次可临时回听。':'录音过短或格式不支持，请再录一次。')}
+    finally{busy=false;display()}
+   }
+   rec.start()
+   const start=performance.now()
+   status('● 录音中　0.0 s');display()
+   clock=setInterval(()=>{
+    const s=(performance.now()-start)/1000
+    status('● 录音中　'+s.toFixed(1)+' s')
+    if(s>=60&&rec?.state==='recording'){rec.stop();release();display()}
+   },100)
+  }catch(e){
+   release();rec=null;busy=false;display()
+   status(e.name==='NotAllowedError'?'麦克风权限未开启。请在浏览器的网站权限中允许录音后重试。':'无法启动麦克风，请检查设备或换用支持录音的浏览器。')
+  }
+ }
+ display()
+ takeStore(key,'get').then(async blob=>{
+  if(!blob||!active()||revision)return
+  const saved=await decodeTake(blob)
+  if(!revision&&active()){take=saved;display();if(!busy)status('已载入本句录音。可分别回听或连续对比。')}
+ }).catch(()=>{})
+ if(m.edition&&!m.tracks[0])try{ensureSpeech(m,initAudio()).then(display).catch(()=>{})}catch{}
+}
+
+initStudio();bind();observeVoices();bootNews();landscape()
 
 
 })()</script><script>
