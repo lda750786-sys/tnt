@@ -1,0 +1,1755 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fc">
+<title>Echo · TNT 听力播放器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%233458ef'/%3E%3Cpath d='M8 18v6m6-13v18m6-22v26m6-20v14m6-10v6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>html,body{margin:0; background:#f4f7fc}</style></head><body><div id="echo-lake-player" lang="zh-CN" style="display:block;width:100%"></div><script>(function EchoPlayer(){
+"use strict";
+const host=document.getElementById("echo-lake-player");if(!host||host.shadowRoot)return;
+const mount=host.attachShadow({mode:"open"});
+const initial="\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#f4f7fc\">\n<title>Echo · TNT 听力播放器</title>\n<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%233458ef'/%3E%3Cpath d='M8 18v6m6-13v18m6-22v26m6-20v14m6-10v6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E\">\n<style>html,body{margin:0; background:#f4f7fc}</style></head><body><div id=\"echo-lake-player\" lang=\"zh-CN\" style=\"display:block;width:100%\"></div><script>("+EchoPlayer.toString()+")()<\/script><script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(() => {});
+}
+</script></body></html>";
+mount.innerHTML="<style>:host{display:block;width:100%;color-scheme:light;--blue:#315df6;--ink:#162741;--muted:#65768d;--edge:#e4eaf3;--pale:#eff4ff;--cloud:#f4f7fc}\n*{box-sizing:border-box}.echo-body{margin:0;color:var(--ink);background:var(--cloud);font:16px/1.5 \"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",Arial,sans-serif;-webkit-font-smoothing:antialiased}\nbutton,select,input,textarea{font:inherit;color:inherit}button,i,.row{display:flex;align-items:center}button,i{justify-content:center}button{border:0;background:none;cursor:pointer;padding:9px 12px;gap:8px;border-radius:10px;white-space:nowrap;font-size:.92rem;line-height:1.4;font-weight:550;transition:background .16s,color .16s,transform .16s}button:hover{background:#edf3ff;color:var(--blue)}button:active{transform:scale(.975)}button:disabled{opacity:.45;cursor:default;transform:none}:focus-visible{outline:3px solid #82a5ff;outline-offset:2px}svg,i{flex-shrink:0;font-style:normal}svg{display:block}[hidden]{display:none!important}h1,h2,h3,p{margin:0}h2{font-size:1.1rem}h3{font-size:1rem}b,strong{font-weight:650}.row{gap:8px}.shell{width:min(1160px,calc(100% - 80px));margin:auto}\nheader{background:white;border-bottom:1px solid var(--edge)}.top,.listtop,.times,footer,.dhead{justify-content:space-between}.top{height:76px}.brand{font-weight:750;font-size:1.76rem;line-height:1;letter-spacing:-1.3px}.brand i{transform:skew(-6deg);color:var(--blue)}.brand svg{width:36px;height:36px;stroke-width:2.65}.brand b{font-size:1.02rem;letter-spacing:.01em;color:#455675;margin-left:10px;padding:2px 0 2px 18px;border-left:1px solid #d6deed}nav{color:#435473}nav.row{gap:12px}.primary,#play{background:var(--blue);color:#fff;box-shadow:0 4px 13px #345df61f}.primary{padding:11px 19px;font-weight:600}nav .primary{margin-left:10px}.primary:hover,#play:hover{background:#204de0;color:white}\nmain{padding:clamp(20px,4vh,42px) 0 20px}.board{display:grid;grid-template-columns:minmax(0,1.81fr) minmax(330px,1fr);gap:24px}.echo-card{background:white;border:1px solid var(--edge);border-radius:21px;overflow:hidden;box-shadow:0 6px 28px #203d7408,0 2px 5px #17336204;min-width:0}\n.art{height:clamp(152px,22vh,208px);position:relative;background:#deecff;isolation:isolate}#cover{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.caption{display:flex;flex-direction:column;justify-content:center;align-items:start;padding:0 4% 7px 5.4%;max-width:78%;height:100%}#sourceLabel{gap:6px;color:#2a507d;background:#ffffffa6;border-radius:7px;padding:4px 9px;font-weight:600;font-size:.85rem}#sourceLabel svg{width:16px;height:16px}h1{font-size:clamp(1.6rem,2.6vw,2.3rem);line-height:1.25;letter-spacing:-.035em;color:#112b4f;margin:10px 0 5px;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-shadow:0 1px 12px #ffffff55}.stats{gap:10px;color:#304d73;font-size:.94rem;font-weight:500}.stats b{width:3px;height:3px;border-radius:50%;background:#52688b}\n.modes{display:grid;grid-template-columns:repeat(3,1fr);height:64px;padding:0 3%;border-bottom:1px solid var(--edge)}.modes button{gap:7px;color:#66768f;position:relative;border-radius:0;font-weight:500;padding:6px}.modes button strong{font-size:1rem;font-weight:700;letter-spacing:.15px}.modes button:hover{background:#f8faff}.modes button[aria-pressed=true]{color:var(--blue)}.modes button[aria-pressed=true]:after{content:\"\";position:absolute;bottom:-1px;left:11%;right:11%;height:3px;border-radius:4px 4px 0 0;background:var(--blue)}\n.mainpart{padding:19px 5.2% 30px}.meta,.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.counter,.times,.stats,.pick small,#phases{font-variant-numeric:tabular-nums}.counter{font-size:.92rem;color:#77879e;gap:6px}.counter strong{font-size:1.03rem;color:var(--blue)}.counter small{font-size:.8rem;margin-left:4px}.minis{justify-content:end;gap:2px}.minis button,.listacts button{color:#72819c;padding:7px}.minis button:hover,.listacts button:hover{color:var(--blue)}#cue{font-size:.91rem;color:var(--blue);font-weight:600;text-align:center}#cue.speak{color:#007e6a}#cue.silent{color:#607690}.starred svg,#only[aria-pressed=true] svg{fill:#ffbf37;color:#e6a327}\n.lines{display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;min-height:clamp(112px,15vh,156px);gap:8px;padding:12px 0 19px;overflow-wrap:anywhere}.lines h2{font-size:clamp(1.42rem,2.08vw,1.93rem);font-weight:650;line-height:1.36;letter-spacing:-.02em;color:#162742;max-height:4.22em;overflow:auto;max-width:100%}.lines h2.long{font-size:1.24rem}.lines .placeholder{font-size:1.36rem;color:#465c7b}#zh{font-size:1.03rem;color:#667792;max-width:100%;max-height:3.5em;overflow:auto;line-height:1.6}#zh button{color:var(--blue);padding:4px 8px}\n#phases{display:flex;justify-content:center;align-items:center;gap:clamp(5px,.95vw,13px);min-height:35px}#phases button{font-size:.89rem;color:#536681;background:#f2f5fa;padding:7px 12px;border-radius:9px;font-weight:500;gap:6px;min-height:35px;line-height:1.3}#phases strong{font-weight:700}#phases .step.on{color:#204eee;background:#e8eeff;box-shadow:inset 0 0 0 1px #b9caff}#phases .step.talk.on{color:#007866;background:#dff9f0;box-shadow:inset 0 0 0 1px #a9ebdb}#phases .pause{background:none;color:#70819c;padding:3px 0;font-size:.82rem;gap:5px}#phases .pause:before,#phases .pause:not(:last-child):after{content:\"\";height:1px;width:9px;background:#cad5e2}#phases .pause.on,#phases button:hover{color:var(--blue)}\n.wavebox{margin-top:clamp(14px,2.7vh,29px)}#wave{display:block;width:100%;height:clamp(55px,8vh,82px);touch-action:pan-y;cursor:pointer}#wave.voiceOnly{cursor:default}.times{margin-top:7px;font-size:.83rem;color:#647891}.times span:first-child{color:#375dc2}#note{font-size:.81rem;color:#6c7e99}\n.controls{margin-top:clamp(11px,2.25vh,25px)}.transport{gap:clamp(14px,1.95vw,30px)}.transport button{border-radius:50%;width:44px;height:44px;padding:0;color:#20314d}.transport svg{width:23px;height:23px}.transport button:hover{color:var(--blue)}#play{width:66px;height:66px;box-shadow:0 5px 15px #234de52e}#play:hover{transform:scale(1.045)}#play:active{transform:scale(.95)}#play svg{width:29px;height:29px}.tool{justify-self:start;color:#435572;padding:9px 10px;background:#f5f7fc;gap:7px;min-width:82px}.tool svg{width:18px}#repeat{justify-self:end}\n.library{display:flex;flex-direction:column}.listtop{height:73px;border-bottom:1px solid var(--edge);padding:0 21px;flex-shrink:0}.listname{gap:9px;white-space:nowrap}.listname>i{color:var(--blue)}.listname svg{width:22px;height:22px}.listname h2{font-size:1.06rem}#badge{font-weight:600;color:#647697;background:#f0f3f9;border-radius:7px;min-width:25px;text-align:center;font-size:.82rem;padding:2px 6px}.listacts{gap:5px}.listacts button{gap:5px;font-size:.88rem}#slice{background:var(--cloud);padding:7px 10px;color:#526583}.list{flex:1 1 0;min-height:195px;overflow:auto;scrollbar-width:thin;scrollbar-color:#d4dded transparent;overscroll-behavior:contain;padding:9px 10px;scroll-padding:10px}.item{display:flex;position:relative;align-items:center;border-radius:12px;color:#293b58;min-height:67px;margin:2px 0}.item.active{background:#ebf2ff;color:#2454ee}.item:hover:not(.active){background:#f6f8fc}.item:after{content:\"\";position:absolute;left:47px;right:12px;bottom:-1px;height:1px;background:#eef2f7}.item:last-child:after,.item.active:after,.item:has(+.active):after{display:none}.pick{flex:1;min-width:0;justify-content:flex-start;gap:9px;padding:12px 3px 12px 9px;text-align:left;min-height:66px;font-size:.97rem;font-weight:500}.pick:hover,.dots:hover{background:none}.active .pick{font-weight:600}.idno{display:flex;align-items:center;justify-content:center;color:#8494a9;width:29px;flex-shrink:0;font-size:.87rem;font-weight:500;font-variant-numeric:tabular-nums}.idno svg{color:var(--blue);width:19px}.itemtext{flex:1;min-width:0}.itemtext>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.itemtext small{display:block;color:#7486a0;font-size:.81rem;margin-top:4px;font-weight:400}.active small{color:#5272c8}.dots{color:#8294ac;padding:12px 10px 12px 7px}.dots svg{width:18px}.dock{height:65px;border-top:1px solid var(--edge);padding:0 6px;flex-shrink:0}.dock button{color:#4e607e;gap:7px;flex:1;padding:10px 3px;margin:0 6px}.dock button:hover,.dock .highlight{color:var(--blue);background:#f0f4ff}.dock>span{width:1px;height:18px;background:var(--edge)}.empty{text-align:center;line-height:1.9;color:var(--muted);padding:70px 15px;font-size:.94rem}\nfooter{color:#71829a;margin:15px 2px 0;font-size:.82rem}.short{gap:7px}.short kbd{font:500 .78rem/1.4 \"Segoe UI\",sans-serif;color:#647793;background:white;padding:2px 7px;border:1px solid #dae3ef;border-radius:5px;margin-left:11px}.short kbd:first-child{margin:0}.short kbd+kbd{margin-left:-3px}.local{margin-left:auto;gap:6px}.local svg,footer svg{width:16px}footer button{font-size:.83rem;font-weight:500;padding:6px 2px 6px 10px}\ndialog{width:min(520px,93vw);padding:0;background:white;color:var(--ink);border:0;box-shadow:0 20px 80px #101c3c33;border-radius:20px;max-height:90dvh}dialog::backdrop{background:#12214059;backdrop-filter:blur(3px)}.dhead{border-bottom:1px solid var(--edge);padding:13px 19px 13px 24px;position:sticky;top:0;background:white;z-index:1}#close{color:var(--muted);padding:8px}#content{padding:21px 24px 24px;line-height:1.65}#content h3{margin:16px 0 5px}#content h3:first-child{margin-top:0}#content p,.hint{font-size:.91rem;color:#536783;margin:5px 0 13px}.hint{font-size:.87rem}#content b{color:var(--ink)}#content .accent{color:var(--blue)}.panel{background:var(--pale);border-radius:13px;padding:12px 16px;color:#2a4a99;font-size:.94rem;margin-bottom:14px}.field{display:grid;gap:6px;font-size:.91rem;font-weight:550;margin-bottom:13px}.field input:not([type=range]),.field select,textarea{border:1px solid #d9e2ef;background:#fbfcff;border-radius:9px;min-width:0;width:100%;padding:9px 11px;line-height:1.45;font-weight:400}select{appearance:none;background-image:url(\"data:image/svg+xml,%3Csvg width='14' height='9' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2352607a' stroke-width='2'/%3E%3C/svg%3E\")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;padding-right:33px!important}textarea{resize:vertical;min-height:105px;font:inherit;font-size:.92rem}label.check{display:flex;align-items:center;gap:9px;margin:11px 0;cursor:pointer;font-size:.94rem}input[type=checkbox]{height:17px;width:17px;margin:0}input{accent-color:var(--blue)}input[type=range]{width:100%}.cols,.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.trio,.options{grid-template-columns:repeat(3,minmax(0,1fr))}.options button,.alt{background:#f1f5fc;color:#3a506d;padding:11px 14px}.options button.on,.options button:hover,.alt:hover{background:#e6eeff;color:var(--blue)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;align-items:center;flex-wrap:wrap}.wide{width:100%;margin:10px 0;white-space:normal}.choose{color:#3155d5;border:1.5px dashed #a9bff8;background:#f5f8ff;display:flex;align-items:center;justify-content:center;gap:8px;padding:17px 12px;border-radius:13px;font-weight:600;font-size:.95rem;overflow-wrap:anywhere;cursor:pointer;margin:0 0 15px}.choose:focus-within,.choose:hover{border-color:var(--blue);background:#eff4ff}.choose input{position:absolute;width:1px;height:1px;opacity:0}.error{color:#af381e;font-size:.89rem;margin-top:8px;overflow-wrap:anywhere}#content hr{border:0;border-top:1px solid var(--edge);margin:18px 0}#content .danger{color:#aa4625}.notice,#job{position:fixed;left:50%;transform:translateX(-50%);z-index:8;bottom:26px;background:#142943;color:#fff;border-radius:13px;padding:13px 19px;width:max-content;max-width:94%;font-size:.93rem;box-shadow:0 8px 30px #14213226;overflow-wrap:anywhere}#job{display:flex;align-items:center;gap:16px;font-size:.9rem;width:min(92%,480px)}#job div{flex:1;min-width:0}#job button{border:1px solid #ffffff55}progress{display:block;height:6px;margin-top:7px;accent-color:#84a8ff;width:100%}#drop{position:fixed;inset:0;display:grid;place-items:center;background:#e7efffea;color:#2950d7;font-size:1.2rem;font-weight:600;z-index:10;pointer-events:none}#drop div{padding:50px 30px;border:2px dashed #6a90ff;border-radius:20px;display:grid;justify-items:center;gap:14px}#drop svg{height:40px;width:40px}\n@media(max-width:1100px){.shell{width:calc(100% - 42px)}.board{gap:17px}.mainpart{padding-inline:4%}.modes button{gap:5px}.listtop{padding:0 15px}#phases{gap:7px}#phases button{padding:7px 9px}#phases .pause:before,#phases .pause:not(:last-child):after{width:6px}}\n@media(max-width:920px){.board{grid-template-columns:minmax(0,1.65fr) minmax(295px,1fr)}.shell{width:calc(100% - 32px)}.modes span{font-size:.85rem}.modes svg{display:none}#phases .pause:before,#phases .pause:not(:last-child):after{display:none}.transport{gap:9px}.listtop{padding-inline:12px}.counter small{display:none}.dock button{margin:0}.short{display:none}.local{margin:0}.minis button{padding:5px}.minis svg{width:18px}}\n@media(max-width:790px){.shell{max-width:690px}.top{height:66px}.board{display:flex;flex-direction:column}.list{flex:auto;max-height:410px}.listtop{height:59px;padding:0 18px}.dock{height:58px}.mainpart{padding:15px 5% 24px}.art{height:162px}.modes{height:57px}.modes svg{display:block}.controls{margin-top:13px}.wavebox{margin-top:18px}#wave{height:62px}.lines{min-height:114px}.brand b{font-size:.94rem}nav.row{gap:4px}nav button{padding:8px}nav .primary{margin-left:4px}.brand{font-size:1.57rem}.caption{max-width:80%}nav button span{display:none}main{padding-top:16px}#phases .pause:before,#phases .pause:not(:last-child):after{display:block}}\n@media(max-width:520px){.shell{width:calc(100% - 22px)}.top{height:60px}.brand{font-size:1.44rem;gap:5px}.brand svg{width:29px;height:29px}.brand b{display:none}nav button{padding:6px}nav .primary{font-size:.86rem;padding:10px 11px;gap:5px}nav .primary svg{width:17px}main{padding-top:11px}.board{gap:13px}.echo-card{border-radius:16px}.art{height:137px}.caption{max-width:82%;padding-left:5%}h1{font-size:clamp(1.06rem,5.5vw,1.52rem);margin:8px 0 4px}#sourceLabel{font-size:.77rem;padding:3px 7px}.stats{font-size:.79rem}.modes{height:57px;padding:0 1.8%}.modes button{flex-direction:column;gap:0;padding:4px}.modes svg{display:none}.modes button strong{font-size:.94rem}.modes button span{font-size:.76rem}.mainpart{padding:12px 4% 21px}.counter{font-size:.82rem;gap:4px}.counter strong{font-size:.96rem}#cue{font-size:.82rem}.minis{gap:0}.minis button{padding:5px}.minis svg{width:16px}.lines{min-height:111px;gap:6px}.lines h2{font-size:1.31rem}#zh{font-size:.92rem}#phases{gap:5px}#phases .step{font-size:.8rem;padding:6px;gap:3px;flex-direction:column;min-width:49px;line-height:1.2}#phases .pause{font-size:.74rem}#phases .pause:before,#phases .pause:not(:last-child):after{display:none}#phases .step strong{font-size:.84rem}#phases .step span{font-size:.72rem}#wave{height:52px}#note,.times{font-size:.76rem}.transport{gap:3px}.transport button{width:36px;height:36px}.transport svg{width:20px;height:20px}.controls .tool{min-width:59px;padding:8px 6px;font-size:.8rem;gap:4px}.tool svg{width:15px}#play{width:55px;height:55px}#play svg{width:24px;height:24px}.pick{font-size:.92rem}footer,footer button{font-size:.77rem}#content{padding:16px}.dhead{padding:9px 12px 9px 17px}.cols{gap:8px}.trio{gap:5px}.trio .field{font-size:.82rem}.actions{gap:5px}.actions button{padding:10px}.options{gap:7px}}\n@media(max-width:355px){#phases{gap:3px}#phases .step{min-width:40px;padding-inline:3px}.minis button{padding:3px}.tool svg{display:none}#phases .pause{font-size:.7rem}.counter{font-size:.76rem}#cue{font-size:.77rem}}\n@media(prefers-reduced-motion:reduce){*{transition:none!important}}#voiceOpen{color:#254fd8;background:#f0f4ff;padding:9px 13px}#voiceOpen:hover{background:#e5edff}#voiceOpen svg{height:18px;width:18px}.voiceHeading{justify-content:space-between;font-size:.94rem;font-weight:600;margin:10px 0 8px}.voiceHeading button{font-size:.86rem;font-weight:500;color:#315bdd;padding:5px 6px}.voiceQuote{padding:14px 16px;border-radius:13px;background:linear-gradient(120deg,#edf4ff,#f4f8ff);overflow-wrap:anywhere}.voiceQuote small{font-weight:550;color:#4868a4;font-size:.85rem}#content .voiceQuote p{font-size:1.1rem;font-weight:550;color:#193660;margin:5px 0;line-height:1.65;max-height:110px;overflow-y:auto}#voiceQuick{gap:7px;margin:4px 0 10px}#voiceQuick button{flex:1;min-width:0;border-radius:9px;border:1px solid #e0e7f0;padding:8px 5px;font-size:.87rem;background:#f9fbff;color:#475b79}#voiceQuick button[aria-pressed=true]{background:#edf3ff;border-color:#9eb6fe;color:#254fdb}#voiceQuick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#content #soundTip{font-size:.87rem;margin:-3px 0 14px}#content .voiceNote,#vStatus{font-size:.86rem;line-height:1.55;overflow-wrap:anywhere}#content .voiceNote{color:#65758d}#content #soundTip.remoteNote{background:#fff6e5;color:#88571d;padding:9px 12px;border-radius:9px}#zhRate{margin:5px 0 0;display:block;cursor:pointer}.rateMarks{justify-content:space-between;color:#65758e;font-size:.82rem;margin:5px 0 12px}.soundActions{margin-top:12px}.soundActions button{min-height:45px}#vStatus{color:#3059d2;min-height:20px}#voiceSummary{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#3259ce;font-size:.86rem;font-weight:500}#openSoundSettings{justify-content:space-between;background:#eff4ff;padding:12px;text-align:left}.voiceQuickIcon{flex-shrink:0}#testMark svg{width:16px;height:16px}#content #chooseVoice{max-width:100%;overflow:hidden;text-overflow:ellipsis}\n@media(max-width:900px){nav.row{gap:5px}.top nav button{padding-inline:9px}nav .primary{margin-left:2px}}\n@media(max-width:790px){#voiceOpen span{display:inline}#voiceOpen{padding:9px 11px}.top nav button{padding-inline:8px}}\n@media(max-width:560px){.brand b{display:none}#voiceOpen{padding:8px 7px;gap:5px;font-size:.85rem}.top nav button{padding-inline:5px}nav.row{gap:3px}.top nav .primary{padding-inline:9px}#voiceOpen i{display:none}}\n@media(max-width:385px){.brand{font-size:1.28rem}.brand svg{height:25px;width:25px}.top nav button{padding-inline:4px}.top nav .primary{font-size:.81rem;padding-inline:8px;margin:0}.top nav .primary i{display:none}#voiceOpen{padding:7px 5px;font-size:.8rem}.soundActions button{padding-inline:7px}#voiceQuick button{font-size:.8rem}#voiceQuick{gap:4px}.top{gap:3px}}\n@media(max-width:334px){.brand{font-size:1.15rem}.brand i{display:none}nav svg{height:17px;width:17px}}\n.newsBar,.nMeta,.nButtons,.nActions{display:flex;align-items:center;gap:12px}\n.newsBar{background:#fff;padding:9px 12px 9px 18px;border:1px solid var(--edge);border-radius:16px;justify-content:space-between;margin-bottom:15px;box-shadow:0 3px 15px #264b8605}\n.nMeta{min-width:0;line-height:1.35}.nMeta b{font-weight:750;color:#1d3a74;letter-spacing:-.3px;white-space:nowrap}.nMeta b em{font-style:normal;color:var(--blue)}\n#newsDate,.headTime{font-variant-numeric:tabular-nums;color:#395276;font-size:.87rem}\n#newsStatus,#refreshReport{font-size:.84rem;color:#586e8e}#newsStatus{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:12px;border-left:1px solid var(--edge)}\n.nButtons{gap:6px}.nButtons button{font-size:.88rem;padding:8px 13px;color:#36516f}.nButtons #chooseStory,.nButtons #myTopics{background:#edf3ff;color:#2655d4}.nButtons #chooseStory:hover,.nButtons #myTopics:hover{background:#dfeaff}\n#newsSync svg{width:16px;height:16px}.isbusy svg{animation:circle 1.5s linear infinite}@keyframes circle{to{transform:rotate(360deg)}}\n.nList{overflow:auto;max-height:min(34dvh,304px);padding:2px;display:grid;grid-auto-rows:max-content;gap:7px;scrollbar-width:thin}\n.headItem{background:white;border:1px solid #dce5f1;white-space:normal;text-align:left;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px 13px;border-radius:13px;line-height:1.45}\n.headItem:hover,.headItem:focus-visible{border-color:#8caafa;background:#f3f7ff}.itemBody{min-width:0}.itemBody b{font-size:.925rem;display:block;overflow-wrap:anywhere}.headItem small{font-size:.785rem;color:#647998;display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}\n.headTime{color:#305be1;text-align:right;white-space:nowrap}.headTime small{line-height:1.45}\n.nActions{justify-content:space-between;font-size:.89rem;margin:6px 0;min-height:34px}.nActions button{font-size:.86rem}.nActions #storyTog{color:#2c59db;padding:6px 8px}\n.nCaption,.newsDetails{font-size:.89rem;font-weight:600;margin:14px 0 8px}\n#newsFirst,#newsWinter{margin:7px 0;background:#f5f8ff}\n.nEmpty{background:#f6f8fc;border-radius:10px;padding:12px;font-size:.87rem;color:var(--muted)}\n#content .nCredit,#content .newsDetails .hint{font-size:.8rem;line-height:1.6;color:#627592;margin:7px 0}#content .nCredit a{color:#345cd9;text-underline-offset:2px;margin-inline:3px}\n.newsDetails{border-top:1px solid var(--edge);padding-top:12px}.newsDetails summary{cursor:pointer;color:#3157c9;margin-bottom:6px}.newsDetails .check,.newsDetails .hint{font-weight:400}\n#content .field select{min-width:0;width:100%;max-width:100%;text-overflow:ellipsis}#content .field{min-width:0}\n#episode{font-size:.87rem}\n@media(max-width:740px){.newsBar{padding:9px 10px 9px 12px;gap:5px;border-radius:13px;margin-bottom:11px}.nMeta{display:grid;grid-template-columns:auto auto 1fr;gap:2px 6px}.nMeta b{font-size:.89rem}#newsDate{font-size:.76rem}#newsStatus{grid-column:1/-1;padding:0;border:none;font-size:.75rem}.nButtons button{font-size:.8rem;padding:8px}.nButtons{gap:3px}#newsSync span{display:none}.has-local #newsDate{display:none}.has-local .nMeta{display:flex;flex-direction:column;align-items:start}.has-local #newsStatus{max-width:100%}#refreshReport{font-size:.77rem}.nActions{gap:5px}.caption{max-width:91%}}\n@media(max-width:400px){h1{font-size:clamp(1rem,4.9vw,1.24rem)}.nActions button{font-size:.79rem;padding:8px}.headItem{padding:11px 9px}.nList{max-height:30dvh}.has-local .nButtons button{padding:7px 5px}.has-local #newsStatus{font-size:.7rem}#sourceLabel{font-size:.7rem}}\n.headItem[aria-pressed=true]{background:#eef4ff;border-color:#abc2fa}#newsList{grid-template-columns:minmax(0,1fr);max-height:350px}#newsList .headItem:focus-visible,.nList .headItem:focus-visible{outline-offset:-2px}.newsBar{margin-top:0}.newsDetails .field{font-size:.87rem}#content .nActions{margin-top:0}#content .nCredit a{margin:0}#content .newsDetails{padding-top:14px}.nList{grid-template-columns:minmax(0,1fr)}.nButtons #currentPage{padding:5px;font-size:.82rem;color:#3455c2;text-decoration:none;white-space:nowrap}.nButtons #currentPage:hover{text-decoration:underline}@media(max-width:550px){.nButtons #currentPage{font-size:.72rem}.has-local #currentPage{display:none}.nMeta{grid-template-columns:auto 1fr}.nButtons{flex-shrink:0}}@media(max-width:374px){#newsDate{display:none}#voiceOpen{padding:5px}nav.row{gap:1px}#sourceLabel{letter-spacing:-.2px}}@media(max-width:730px){#content .check{font-size:.86rem}}@media(max-width:390px){.nMeta{display:flex;flex-direction:column;align-items:start}.nMeta #newsStatus{display:none}.nButtons{gap:1px}}#whole{background:#315df6;color:white}#whole:hover{background:#254ac9}.listenLine{min-height:102px;font-size:1.18rem;font-weight:550;display:flex;align-items:center;line-height:1.55;margin:14px 0}#wholeTime{width:100%;accent-color:#315df6}#wholePlay{min-width:112px}#wholeNow{font-variant-numeric:tabular-nums;color:#41567c}#newsList .headTime{white-space:nowrap}#newsList small{line-height:1.6}#newsList .itemBody{min-width:0}@media(max-width:420px){.nMeta #newsDate{display:block;font-size:.72rem}.nMeta b{font-size:.8rem}.nButtons button{white-space:nowrap}} </style><div class=\"echo-body\">\n<header><div class=\"shell row top\">\n<div class=\"row brand\"><i data-icon=\"audio\"></i>Echo<b>TNT 播放器</b></div>\n<nav class=\"row\"><button id=\"guide\" title=\"练习指南\" aria-label=\"练习指南\"><i data-icon=\"book\"></i><span>练习指南</span></button>\n<button id=\"voiceOpen\" title=\"中文声音\" aria-label=\"中文声音\"><i data-icon=\"voice\"></i><span>中文声音</span></button>\n<button id=\"setup\" title=\"播放设置\" aria-label=\"播放设置\"><i data-icon=\"gear\"></i><span>设置</span></button>\n<button id=\"load\" class=\"primary\"><i data-icon=\"upload\"></i>导入音频</button></nav></div></header>\n<main class=\"shell\">\n<div class=\"newsBar\" id=\"newsBar\">\n<div class=\"nMeta\"><b>CNN <em>10</em></b><span id=\"newsDate\"></span><span id=\"newsStatus\" role=\"status\"></span></div>\n<div class=\"nButtons\"><button type=\"button\" id=\"whole\" hidden>整条听</button><button type=\"button\" id=\"myTopics\" hidden>本地选段</button><button type=\"button\" id=\"chooseStory\">选话题</button></div>\n</div>\n<div class=\"board\">\n<section class=\"deck echo-card\" aria-label=\"听力播放器\">\n<div class=\"art\"><canvas id=\"cover\" aria-hidden=\"true\"></canvas>\n<div class=\"caption\"><div class=\"row\" id=\"sourceLabel\"><i data-icon=\"audio\"></i><span id=\"kind\">示例练习</span></div>\n<h1 id=\"title\">Morning by the Lake</h1><div class=\"row stats\"><span id=\"duration\"></span><b></b><span id=\"count\"></span></div></div></div>\n<div class=\"modes\" role=\"group\" aria-label=\"练习模式\">\n<button data-mode=\"TNT\" aria-pressed=\"true\"><i data-icon=\"headset\"></i><strong>TNT</strong><span>双语聆听</span></button>\n<button data-mode=\"TNET\" aria-pressed=\"false\"><i data-icon=\"voice\"></i><strong>TNET</strong><span>同步跟读</span></button>\n<button data-mode=\"TMTT\" aria-pressed=\"false\"><i data-icon=\"mic\"></i><strong>TMTT</strong><span>自主复述</span></button>\n</div>\n<div class=\"mainpart\">\n<div class=\"meta\"><div class=\"row counter\"><strong id=\"pos\"></strong><span id=\"total\"></span><small id=\"round\"></small></div>\n<div id=\"cue\" role=\"status\"></div>\n<div class=\"row minis\">\n<button id=\"eyes\" aria-label=\"切换字幕显示\" title=\"切换双语、单语和盲听\"><i data-icon=\"eye\"></i></button>\n<button id=\"edit\" aria-label=\"编辑片段\" title=\"编辑片段与字幕\"><i data-icon=\"pen\"></i></button>\n<button id=\"fav\" aria-label=\"收藏片段\" title=\"收藏片段\"><i data-icon=\"star\"></i></button>\n</div></div>\n<div class=\"lines\" id=\"lines\"><h2 id=\"en\" lang=\"en\"></h2><div id=\"zh\"></div></div>\n<div id=\"phases\" aria-label=\"练习步骤\"></div>\n<div class=\"wavebox\"><canvas id=\"wave\" role=\"slider\" tabindex=\"0\" aria-label=\"当前步骤进度\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\"></canvas>\n<div class=\"row times\"><span id=\"elapsed\"></span><span id=\"note\"></span><span id=\"length\"></span></div></div>\n<div class=\"controls\">\n<button class=\"tool\" id=\"speed\" title=\"播放速度\"><i data-icon=\"speed\"></i><span id=\"speedLabel\">1.0×</span></button>\n<div class=\"row transport\">\n<button id=\"prev\" title=\"上一句（←）\" aria-label=\"上一句\"><i data-icon=\"prev\"></i></button>\n<button id=\"play\" title=\"播放或暂停（空格）\" aria-label=\"播放\"><i data-icon=\"play\"></i></button>\n<button id=\"next\" title=\"下一句（→）\" aria-label=\"下一句\"><i data-icon=\"next\"></i></button></div>\n<button class=\"tool\" id=\"repeat\" title=\"每句练习次数\"><i data-icon=\"repeat\"></i><span id=\"repLabel\"></span></button></div></div>\n</section>\n<section class=\"library echo-card\" aria-label=\"片段列表\">\n<div class=\"row listtop\"><div class=\"row listname\"><i data-icon=\"list\"></i><h2>片段列表</h2><span id=\"badge\"></span></div>\n<div class=\"row listacts\"><button id=\"only\" title=\"只看收藏\" aria-label=\"只看收藏\" aria-pressed=\"false\"><i data-icon=\"star\"></i></button>\n<button id=\"slice\" title=\"调整切分\"><i data-icon=\"cut\"></i>切分</button></div></div>\n<div class=\"list\" id=\"list\"></div>\n<div class=\"row dock\"><button id=\"native\"><i data-icon=\"captions\"></i><span id=\"natLabel\">双语字幕</span></button><span></span>\n<button id=\"save\"><i data-icon=\"save\"></i>保存练习</button></div>\n</section></div>\n<footer class=\"row\"><div class=\"row short\"><kbd>Space</kbd> 播放 / 暂停 <kbd>←</kbd><kbd>→</kbd> 切换片段 <kbd>R</kbd> 重播本句</div>\n<div class=\"row local\"><i data-icon=\"shield\"></i><span id=\"privacy\">音频在本机处理</span></div>\n<button id=\"offline\" title=\"下载独立播放器\"><i data-icon=\"save\"></i>另存播放器</button></footer></main>\n<dialog id=\"dialog\" aria-labelledby=\"modalTitle\"><div class=\"row dhead\"><h2 id=\"modalTitle\"></h2><button id=\"close\" aria-label=\"关闭\"><i data-icon=\"close\"></i></button></div><div id=\"content\"></div></dialog>\n<div id=\"drop\" hidden><div><i data-icon=\"upload\"></i>松开以导入音频或字幕</div></div>\n<div class=\"notice\" id=\"notice\" role=\"status\" hidden></div>\n<div id=\"job\" hidden><div><strong id=\"task\" role=\"status\"></strong><progress id=\"progress\" max=\"100\"></progress></div><button id=\"cancelJob\">取消</button></div>\n</div>";
+// Source timings are seconds in the original track. Practice times are wall-clock seconds.
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+const fixed=x=>Math.round(x*1000)/1000
+const defaults={speed:1,first:0.8,bridge:0.5,end:1.2,extra:0.5,rounds:{TNT:1,TNET:1,TMTT:5},warm:false,voice:'',zhRate:1,next:true,screen:'both',loop:false}
+const presets={word:[190,0.14,3],sentence:[360,0.48,10],part:[660,1.4,25],fixed:[360,0.25,5]}
+const cutDefaults={type:'sentence',gap:360,min:.48,max:10,threshold:0,pad:.075}
+const sample=[
+ ['The lake is still this morning.','今天早上，湖面很平静。',2.15],
+ ['Did you hear that bird?','你听到那声鸟叫了吗？',1.75],
+ ['It’s coming from the trees.','声音是从树林里传来的。',1.85],
+ ['Let’s walk a little farther.','我们再往前走一段吧。',2.05],
+ ['See that little red boat?','看到那艘小红船了吗？',1.9],
+ ['It wasn’t here yesterday.','昨天它还不在这儿。',1.95],
+ ['I could stay here all day.','我可以在这儿待上一整天。',2.05],
+ ['Shall we come back tomorrow?','我们明天再来好吗？',2.1]
+]
+function stagePlan(s,mode,cfg,round){
+ const sec=(s.b-s.a)/cfg.speed, rest=(t,name='停顿')=>({id:'S',name,time:t})
+ const t={id:'T',name:'原声',time:sec,clip:s}, last=rest(cfg.end,'间隔')
+ if(mode==='TMTT')return [t,{id:'MT',name:'自己说',time:sec+cfg.extra}, {...t,name:'对照'},last]
+ const duet=mode==='TNET'&&(!cfg.warm||round>3)
+ const nSec=s.n?(s.n.b-s.n.a)/cfg.speed:clamp((s.zh||'').length*.23,1,40)/(cfg.zhRate||1)
+ return [t,rest(cfg.first),{id:'N',name:s.n||s.zh?'中文':'待补中文',time:nSec,clip:s.n},rest(cfg.bridge),{...t,id:duet?'ET':'T',name:duet?'同步说':'重听'},last]
+}
+function splitAudio(data,sr,cfg=cutDefaults){
+ const n=data.length, dur=n/sr, size=Math.max(1,Math.round(sr*.01)), hz=sr/size
+ const max=Math.min(90,Math.max(.25,cfg.max)), min=clamp(cfg.min,.06,max*.8)
+ const ranges=[]
+ function push(a,b){if(b-a>.015)ranges.push({a:fixed(a),b:Math.min(dur,fixed(b))})}
+ if(cfg.type==='fixed'){
+  for(let a=0;a<dur;a+=max)push(a,Math.min(dur,a+max))
+  if(ranges.length)ranges[ranges.length-1].b=dur
+  return ranges
+ }
+ const lev=new Float32Array(Math.ceil(n/size)), hist=new Uint32Array(101)
+ for(let j=0;j<lev.length;j++){
+  let sum=0,e=Math.min(n,(j+1)*size)
+  for(let i=j*size;i<e;i++)sum+=data[i]*data[i]
+  lev[j]=10*Math.log10(sum/(e-j*size)+1e-10)
+  hist[clamp(Math.round(lev[j])+100,0,100)]++
+ }
+ function pct(p){let k=0;for(let i=0;i<=100;i++){k+=hist[i];if(k>=p*lev.length)return i-100}return 0}
+ const peak=pct(.95), low=pct(.15)
+ const limit=clamp(Math.min(peak-12,Math.max(peak-32,low+9))+cfg.threshold,-77,-10)
+ const raw=[]
+ let start=-1,last=-1,active=0
+ const flush=()=>{if(start>=0&&active>=4)raw.push([start,last+1]);start=-1;active=0}
+ for(let i=0;i<lev.length;i++){
+  if(lev[i]>=limit){
+   if(start<0)start=i
+   active++;last=i
+  }else if(start>=0&&i-last>=Math.round(cfg.gap*.001*hz))flush()
+ }
+ flush()
+ if(!raw.length){if(!lev.some(v=>v>-83))return [];return splitAudio(data,sr,{...cfg,type:'fixed'})}
+ const merged=[]
+ for(const pair of raw){
+  const prev=merged.at(-1)
+  if(prev&&(prev[1]-prev[0]<min*hz||pair[1]-pair[0]<min*hz)&&pair[1]-prev[0]<=max*hz&&pair[0]-prev[1]<hz*1.4)prev[1]=pair[1]
+  else merged.push([...pair])
+ }
+ for(let j=0;j<merged.length;j++){
+  let [a,b]=merged[j]
+  a=Math.max(0,a-Math.min(cfg.pad*hz,j?(a-merged[j-1][1])/2:Infinity))
+  b=Math.min(dur*hz,b+Math.min(cfg.pad*hz,j+1<merged.length?(merged[j+1][0]-b)/2:Infinity))
+  while(b-a>max*hz+1){
+   let score=Infinity,best=Math.floor(a+max*hz)
+   const right=Math.floor(Math.min(a+max*hz,b-min*hz)),left=Math.floor(a+max*hz*.56)
+   for(let k=left;k<=right;k++){
+    let local=0
+    for(let t=-3;t<=3;t++)local+=lev[clamp(k+t,0,lev.length-1)]
+    const cost=local/7+12*(right-k)/(max*hz)
+    if(cost<score){score=cost;best=k}
+   }
+   push(a/hz,best/hz);a=best
+  }
+  push(a/hz,b/hz)
+ }
+ return ranges
+}
+function captions(raw){
+ const clean=raw.replace(/^\uFEFF/,'').replace(/\r/g,'').replace(/<[^>]*>/g,'').replace(/\{\\[^}]*\}/g,'').trim()
+ const han=/[\u3400-\u9fff]/
+ const parts=ls=>{
+  let en=[],zh=[]
+  for(const s of ls.map(t=>t.trim()).filter(Boolean)){
+   const sep=s.split(/\s*(?:\t+|\||｜)\s*/)
+   if(sep.length>1){en.push(sep[0]);zh.push(sep.slice(1).join(' '));continue}
+   const first=s.search(han)
+   if(first>0&&/[a-zA-Z]{2}/.test(s.slice(0,first))){en.push(s.slice(0,first).trim());zh.push(s.slice(first))}
+   else if(first>=0)zh.push(s);else en.push(s)
+  }
+  return {en:en.join(' '),zh:zh.join(' ')}
+ }
+ const seconds=v=>v.replace(',','.').split(':').map(Number).reduce((a,b)=>60*a+b,0)
+ const result=[]
+ if(clean.includes('-->')){
+  for(const block of clean.split(/\n\s*\n/g)){
+   let lines=block.split('\n'),i=lines.findIndex(s=>s.includes('-->'))
+   if(i<0)continue
+   const m=lines[i].match(/([\d:.，,]+)\s*-->\s*([\d:.，,]+)/)
+   if(!m)continue
+   const a=seconds(m[1]), b=seconds(m[2]), text=parts(lines.slice(i+1))
+   if(isFinite(a)&&b>a&&(text.zh||text.en))result.push({a,b,...text})
+  }
+ }else {
+  const ls=clean.split(/\n/).map(x=>x.trim()).filter(Boolean)
+  for(let i=0;i<ls.length;i++){
+   const p=parts([ls[i]])
+   if(p.en&&!p.zh&&ls[i+1]&&han.test(ls[i+1])&&!parts([ls[i+1]]).en)p.zh=ls[++i]
+   result.push(p)
+  }
+ }
+ return result
+}
+function withText(list,cs,duration,timed){
+ if(!cs.length)throw Error('没有读到字幕。请检查文件或粘贴的文字。')
+ if(timed&&cs[0].a!=null){
+  const rows=cs.filter(s=>s.a>=0&&s.a<duration&&s.b>s.a).sort((a,b)=>a.a-b.a).map(s=>({...s,b:Math.min(s.b,duration)}))
+  if(!rows.length)throw Error('字幕的时间范围超出了音频。')
+  return rows
+ }
+ return list.map((s,i)=>({...s,en:cs[i]?.en||s.en||'',zh:cs[i]?.zh||s.zh||''}))
+}
+function pairClips(rows,stride){
+ if(rows.length%stride||!rows.length)throw Error('切出了 '+rows.length+' 段，无法完整配成每组 '+stride+' 段。请调整切分停顿或改用单语导入。')
+ return rows.filter((_,i)=>i%stride===0).map((s,i)=>({...s,n:{...rows[i*stride+1],track:0}}))
+}
+const $=id=>mount.getElementById(id), all=(sel,root=mount)=>[...root.querySelectorAll(sel)]
+const icons={
+ book:'M12 6Q6 3 2 5v14q4-2 10 1 6-3 10-1V5q-4-2-10 1v14',
+ gear:'M9 3l.5-1h5l.6 2.5 2.2 1.3 2.6-.7 2.3 4.1-2 2v2l2 2-2.3 4-2.6-.7-2.2 1.2-.6 2.3h-5L9 19.5l-2.2-1.3-2.6.7L2 15l1.8-1.9v-2.2L2 9l2.2-4 2.6.8L9 4.5z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ upload:'M4 15v3q0 3 3 3h10q3 0 3-3v-3 M12 15V3M7 8l5-5 5 5',
+ audio:'M3 10v4m4-9v14m5-17v20m5-17v14m4-9v4',
+ headset:'M3 15v-3a9 9 0 1 1 18 0v3 M3 13h3a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2z M21 13h-3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a2 2 0 0 0 2-2z',
+ voice:'M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4',
+ mic:'M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0z M5 11v1a7 7 0 1 0 14 0v-1m-7 8v3m-3 0h6',
+ eye:'M2 12c5-10 15-10 20 0-5 10-15 10-20 0M15.25 12a3.25 3.25 0 1 0-6.5 0 3.25 3.25 0 1 0 6.5 0',
+ hide:'M3 3l18 18M10 5.4Q18 4 22 12l-2.3 3.4M6.2 6.8A14 14 0 0 0 2 12q5 10 15 6M9 10a3.6 3.6 0 0 0 5 5',
+ pen:'M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1z',
+ star:'M12 2.4l3 6.1 6.8 1-4.9 4.8 1.2 6.7-6.1-3.2L5.9 21l1.2-6.7-4.9-4.8 6.8-1z',
+ speed:'M3.4 18a10 10 0 1 1 17.2 0H3.4zm8.6-4 4.5-5M7 10l-1-1m6-2V6',
+ prev:'M5 4h1v16H5zM19 5.1q0-1.4-1.3-.6l-9.3 6.7q-1 .8 0 1.6l9.3 6.7q1.3.8 1.3-.6z',
+ next:'M19 4h-1v16h1zM5 5.1q0-1.4 1.3-.6l9.3 6.7q1 .8 0 1.6l-9.3 6.7q-1.3.8-1.3-.6z',
+ play:'M6 4.2Q6 2 8 3l12 7.6q2 1.4 0 2.8L8 21Q6 22 6 19.8z',
+ pause:'M5.5 4h4v16h-4zM14.5 4h4v16h-4z',
+ repeat:'M16 2l4 4-4 4 M20 6H7a4 4 0 0 0-4 4v2 M8 22l-4-4 4-4 M4 18h13a4 4 0 0 0 4-4v-2',
+ list:'M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3',
+ cut:'M9 6.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M9 17.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M8.5 8.3 21 20M8.5 15.7 21 4',
+ captions:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M6 11h2m4 0h6M6 15h7m4 0h1',
+ save:'M12 3v12m5-5-5 5-5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
+ shield:'M12 2c3 2 6 3 8 3v7q0 6-8 10-8-4-8-10V5c2 0 5-1 8-3z M8.5 12l2.5 2.5 4.5-5',
+ close:'M5 5l14 14M5 19 19 5',dots:'M4 12h.1m7.9 0h.1m7.9 0h.1',
+ check:'M4 12l5 5L20 6',add:'M4 12h16M12 4v16', file:'M6 2h8l5 5v15H5V2zM13 3v5h5m-4 3v5a2 2 0 1 1-2-2h2 M14 11l2 1'
+}
+function icon(key){return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="'+(['play','pause','prev','next'].includes(key)?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(key==='dots'?3.5:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>'}
+all('[data-icon]').forEach(x=>x.innerHTML=icon(x.dataset.icon))
+function fit(c){
+ const w=c.clientWidth,h=c.clientHeight,ratio=Math.min(devicePixelRatio||1,2)
+ if(!w||!h)return null
+ if(c.width!==Math.round(w*ratio)||c.height!==Math.round(h*ratio)){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}
+ const g=c.getContext('2d')
+ g.setTransform(ratio,0,0,ratio,0,0)
+ g.clearRect(0,0,w,h)
+ return {g,w,h}
+}
+// A procedurally drawn lakeshore, scaled to the available player width.
+function landscape(){
+ const paper=fit($('cover')); if(!paper)return
+ const {g,w,h}=paper
+ let seed=314159
+ const r=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const rect=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b)}
+ const poly=(pts,c)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill()}
+ function grad(x,y,X,Y,colors){let l=g.createLinearGradient(x,y,X,Y);colors.forEach((c,i)=>l.addColorStop(i/(colors.length-1),c));return l}
+ const horizon=.716*h,cx=.73*w
+ rect(0,0,w,h,grad(0,0,0,horizon,['#9ecafa','#c9e5ff','#ffebcf']))
+ let sun=g.createRadialGradient(cx,.345*h,0,cx,.345*h,h*.48)
+ sun.addColorStop(0,'#ffedc8');sun.addColorStop(1,'#ffede000');rect(0,0,w,h,sun)
+ g.fillStyle='#fffce6';g.beginPath();g.arc(cx,h*.34,h*.119,0,Math.PI*2);g.fill()
+ for(let k=0;k<19;k++){
+  const x=r()*w,y=r()*.44*h
+  for(let j=0;j<9;j++){g.fillStyle='rgba(255,255,255,.10)';g.beginPath();g.ellipse(x+w*.1*r(),y+r()*4,4+r()*w*.06,.5+r()*2.2,-.04,0,Math.PI*2);g.fill()}
+ }
+ function pine(x,y,H,c){
+  const width=H*(.13+.09*r())
+  rect(x-.45,y-H,1,H,c)
+  for(let z=1;z<8;z++){
+   const l=width*(.17+z*.11),Y=y-H+z*H*.108
+   poly([[x,Y-H*.21],[x-l*(.72+.49*r()),Y+H*.05],[x-.22*l,Y+.01*H],[x,Y+.085*H],[x+l*(.7+r()*.5),Y+.06*H]],c)
+  }
+ }
+ function ridge(pts,c,noise,woods=0,water=horizon){
+  let u=1,line=[]
+  for(let x=0;x<=Math.ceil(w);x++){
+   const p=x/w
+   if(p>pts[u][0]&&u<pts.length-1)u++
+   const [i,a]=pts[u-1],[j,b]=pts[u]
+   const y=h*(a+(b-a)*(p-i)/(j-i))+noise*(Math.sin(x*.12)*1.1+Math.sin(x*.3)*.55+Math.sin(x*1.7)*.29+r()-.5)
+   line.push([x,y])
+   if(woods&&y<water-1&&r()<.64)pine(x,y+1,woods*(.15+r()*.85)*Math.min(1,(water-y)/20),c)
+  }
+  poly([...line,[w,water],[0,water]],c)
+ }
+ ridge([[0,.33],[.21,.52],[.42,.43],[.52,.52],[.61,.39],[.68,.49],[.76,.55],[.9,.31],[1,.4]],'#accced',1.5)
+ ridge([[0,.41],[.22,.38],[.44,.58],[.56,.48],[.64,.566],[.74,.62],[.84,.52],[.95,.33],[1,.32]],'#83b0e0',1.85)
+ ridge([[0,.43],[.3,.47],[.53,.6],[.66,.68],[.72,.65],[.83,.57],[.9,.52],[1,.4]],'#568dc5',.9,9)
+ ridge([[0,.34],[.22,.5],[.42,.61],[.58,.64],[.7,.718],[.84,.65],[.94,.55],[1,.51]],'#316aa7',.6,12)
+ rect(0,horizon,w,h-horizon,grad(0,horizon,0,h,['#b9e1f2','#88c2e7','#5e9edf']))
+ for(let i=0;i<w*1.2;i++){
+  const x=r()*w,y=horizon+r()*(h-horizon)
+  rect(x,y,r()*21,.35+r(),r()>.5?'#ffffff4a':'#537fb129')
+ }
+ for(let i=0;i<130;i++){const x=cx+(r()+r()-1)*w*.082,y=horizon+(h-horizon)*r();rect(x,y,r()*20,.3+r()*1.1,'#fff5d48c')}
+ for(let i=0;i<2;i++){
+  g.save();if(!i){g.translate(w,0);g.scale(-1,1)}
+  const scale=i?1.1:.63,water=horizon+h*(i?.22:.125),side=w*(i?.41:.16)
+  const land=Array.from({length:Math.ceil(side)+1},(_,x)=>[x,water-(Math.pow(1-x/side,1.42)*h*scale*.53+Math.sin(x/15)*2)])
+  const color=i?'#5087bc':'#144d7e'
+  for(const [x,y] of land){if(r()<.5)pine(x,y+2,(.1+r()*.94)*h*.27*(1-x/side),color)}
+  poly([...land,[side,water],[0,water]],color)
+  for(let j=0;j<100;j++){const x=r()*side;rect(x,water+r()*(1-x/side)*h*.14,r()*14,1.35,'#1c4e8261')}
+  for(let j=0;j<Math.floor(side/3);j++){const x=r()*side*.72;pine(x,water-1,h*(.21+.57*r())*(1-x/(side*.72)),i?'#316596':'#103961')}
+  g.restore()
+ }
+ const x=w*.79,y=h*.858,s=Math.min(h/181,w/470)
+ g.save();g.translate(x,y);g.scale(s,s)
+ for(let j=0;j<46;j++)rect(-13+r()*22,2+r()*15,1+6*r(),.95,r()<.55?'#dee7eeb0':'#e05b3577')
+ rect(-.7,-46,1.3,42,'#374c67')
+ poly([[-22,-6],[19,-6],[13,0],[-14,0]],'#a44124')
+ poly([[-22,-6],[19,-6],[17,-4],[-20,-4]],'#f26633')
+ poly([[-2,-42],[-2,-9],[-19,-9]],'#fffdf4')
+ poly([[1,-40],[15,-10],[1,-10]],'#fa633a')
+ poly([[1,-46],[10,-44],[1,-42]],'#e7512a')
+ rect(-2,0,47,.75,'#fffef0');g.restore()
+ for(const [xx,yy,scale] of [[.588,.24,1],[.62,.18,.68],[.646,.30,.57]]){
+  g.save();g.translate(xx*w,yy*h);g.scale(scale,scale);g.beginPath();g.moveTo(-7,-2);g.quadraticCurveTo(-3,-3,0,1);g.quadraticCurveTo(3,-3,8,-4);g.lineWidth=1.4;g.strokeStyle='#345985';g.stroke();g.restore()
+ }
+ rect(0,0,w*.74,h,grad(0,0,w*.74,0,['#e2efff','#dfedfff2','#ddecffd6','#dcecff77','#ddecff00']))
+ for(let k=0;k<w*h/8;k++)rect(r()*w,r()*h,.7,.7,r()<.55?'#fff2':'#1629530d')
+}
+
+const pad=x=>String(x).padStart(2,'0')
+function stamp(sec,dec=false){
+ const t=Math.max(0,Math.round(sec*(dec?10:1))), s=dec?Math.floor(t/10):t
+ return pad(Math.floor(s/60))+':'+pad(s%60)+(dec?'.'+t%10:'')
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const byId=(id,text)=>$(id).textContent=text
+function demo(){
+ let pos=0
+ return {title:'Morning by the Lake',demo:true,tracks:[],rows:sample.map(([en,zh,t])=>{let a=pos;pos=fixed(pos+t);return {en,zh,a,b:pos}}),cut:{...cutDefaults},stride:1}
+}
+let audio,model=demo(),cfg=JSON.parse(JSON.stringify(defaults)),idx=0,phase=0,round=1,mode='TNT',only=false,offset=0,playing=false,ended=false,token=0,source=null,timer=0,handle=0,spoken=null,begin=0,base=0,voiceTimer=0,noticeId=0,peakCache=null,preview=null,job=null
+const cur=()=>model.rows[idx], plan=()=>stagePlan(cur(),mode,cfg,round), step=()=>plan()[phase]
+const rounds=()=>cfg.rounds[mode]===0?Infinity:cfg.rounds[mode]+(mode==='TNET'&&cfg.warm?3:0)
+function validCfg(x){
+ const c=JSON.parse(JSON.stringify(defaults))
+ if(!x||typeof x!=='object')return c
+ for(const k of ['next','warm','loop'])if(typeof x[k]==='boolean')c[k]=x[k]
+ for(const [k,lo,hi] of [['speed',.5,2],['zhRate',.75,1.25],['first',.1,5],['bridge',.1,5],['end',.1,8],['extra',0,8]])if(Number.isFinite(x[k]))c[k]=clamp(x[k],lo,hi)
+ for(const m of Object.keys(c.rounds))if(Number.isInteger(x.rounds?.[m]))c.rounds[m]=clamp(x.rounds[m],0,50)
+ if(['both','en','hide'].includes(x.screen))c.screen=x.screen
+ if(typeof x.voice==='string')c.voice=x.voice
+ return c
+}
+try{cfg=validCfg(JSON.parse(localStorage.getItem('echo:session:1')))}catch{}
+function persist(){try{localStorage.setItem('echo:session:1',JSON.stringify(cfg))}catch{}}
+function tip(msg,ms=3400){
+ if($('dialog').open&&$('error')){byId('error',msg);return}
+ clearTimeout(noticeId);byId('notice',msg);$('notice').hidden=false
+ noticeId=setTimeout(()=>$('notice').hidden=true,ms)
+}
+function initAudio(){
+ if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)()
+ if(audio.state==='suspended')audio.resume().catch(()=>{})
+ return audio
+}
+// A voice preference never gives an imported exercise permission to use web speech services.
+let approvedVoice='',previewSpeech=null,previewTimeout=0,waitTimer=0,retrySpeech=0,speechPending=false,spokenHint='',voiceSheet=null
+try{approvedVoice=localStorage.getItem('echo:allowedVoice:2')||''}catch{}
+const voices=()=>{try{return Array.from(window.speechSynthesis.getVoices())}catch{return []}}
+function remote(v){
+ return !!v&&(v.localService!==true||/\bonline\b|\bcloud\b|在线|線上|云端|雲端/i.test(v.name))
+}
+function chinese(v){return /^(zh|cmn)([-_]|$)/i.test(v.lang)&&!/^zh[-_]yue/i.test(v.lang)}
+function mainland(v){return /^((zh|cmn)[-_](hans[-_])?cn|zh[-_]hans)([-_]|$)/i.test(v.lang)}
+function enhanced(v){return /natural|neural|premium|enhanced|wavenet|自然|神经|增强|高品质/i.test(v.name)}
+function voiceId(v){return JSON.stringify([String(v.voiceURI||''),v.lang,v.name,remote(v)?1:0])}
+function named(v){
+ const name=v?.name||''
+ const match=[[/Xiaoxiao|晓晓/i,'晓晓'],[/Yunxi|云希/i,'云希'],[/Xiaoyi|晓伊/i,'晓伊'],[/Yunyang|云扬/i,'云扬'],[/Yunjian|云健/i,'云健'],[/Yunxia|云夏/i,'云夏'],[/Huihui|慧慧/i,'慧慧'],[/Yaoyao|瑶瑶/i,'瑶瑶'],[/Kangkang|康康/i,'康康'],[/Ting[- ]?Ting|婷婷/i,'婷婷'],[/Meijia|美佳/i,'美佳']].find(([re])=>re.test(name))
+ return match?match[1]:name.replace(/^Microsoft\s+/i,'').replace(/\s+(Online|Desktop)(\s.*)?$/i,'').replace(/ - Chinese.*/i,'').trim()||name
+}
+function voiceScore(v){
+ const preferred=({晓晓:12,云希:11,晓伊:10,云扬:9})[named(v)]||0
+ return (mainland(v)?100:0)+(enhanced(v)?40:0)+preferred+(v.default?1:0)
+}
+function chineseVoices(){
+ const map=new Map()
+ voices().filter(chinese).forEach(v=>map.set(voiceId(v),v))
+ return [...map.values()].sort((a,b)=>voiceScore(b)-voiceScore(a)||a.name.localeCompare(b.name,'zh-CN'))
+}
+function bestLocal(list=chineseVoices()){return list.find(v=>!remote(v)&&!/^zh[-_](HK|MO)/i.test(v.lang))}
+function chooseById(list,key){
+ if(!key)return bestLocal(list)
+ return list.find(v=>voiceId(v)===key)||list.find(v=>!remote(v)&&v.voiceURI===key)
+}
+function pickVoice(isN){
+ if(!isN)return localEnglish()
+ const list=chineseVoices(),v=chooseById(list,cfg.voice)
+ if(v&&(!remote(v)||approvedVoice===voiceId(v)))return v
+ return bestLocal(list)
+}
+function shortVoice(v){
+ if(!v)return '本机普通话'
+ return named(v)+(enhanced(v)?' · 自然':'')+(remote(v)?' · 在线':' · 本机')
+}
+function voiceSummary(){
+ const v=pickVoice(true)
+ return v?shortVoice(v)+'　'+cfg.zhRate.toFixed(2)+'×':'选择与试听'
+}
+function updateVoiceStatus(){
+ if($('voiceOpen'))$('voiceOpen').title='中文声音 · '+voiceSummary()
+ if($('voiceSummary'))byId('voiceSummary',voiceSummary())
+ const v=pickVoice(true)
+ if($('privacy'))byId('privacy',remote(pickVoice(false))||remote(v)?'音频留在本机 · 在线朗读文字':'音频在本机处理')
+}
+function speakText(raw){
+ // Only remove typographic spacing that makes Chinese synthesis read character by character.
+ return String(raw||'').normalize('NFC').replace(/[\u200b\ufeff]/g,'')
+ .replace(/([\u3400-\u9fff])[ \t\u3000]+(?=[\u3400-\u9fff])/g,'$1')
+ .replace(/\s+([，。！？、；：])/g,'$1').replace(/([，。！？、；：])\s+/g,'$1').replace(/\s*\n+\s*/g,'，').trim()
+}
+function utterance(body,voice,rate,isN){
+ const u=new SpeechSynthesisUtterance(isN?speakText(body):body)
+ u.voice=voice;u.lang=voice.lang;u.rate=rate
+ return u
+}
+function stopTest(){
+ const active=previewSpeech;previewSpeech=null
+ clearTimeout(previewTimeout)
+ if(active){
+  active.onstart=active.onend=active.onerror=null
+  try{speechSynthesis.cancel()}catch{}
+ }
+ if($('testLabel'))byId('testLabel','试听这句')
+ if($('testMark'))$('testMark').innerHTML=icon('play')
+}
+function soundPicker(){
+ const s=cur(),quote=s.zh?.trim()||'今天早上，湖面很平静。你听到那声鸟叫了吗？'
+ let key=cfg.voice,rate=cfg.zhRate,seen='',chosen=null
+ dialog('中文声音',
+  '<div class="voiceQuote"><small>'+(s.zh?'当前片段 · '+pad(idx+1):'试听例句')+'</small><p id="quoteText">'+esc(quote)+'</p></div>'+
+  (s.n?'<p class="hint">这句已配有中文录音，播放时会优先使用录音。这里的声音只用于文字朗读。</p>':'')+
+  '<div class="row voiceHeading"><label for="chooseVoice">朗读声音</label><button id="reloadVoices">刷新列表</button></div>'+
+  '<div id="voiceQuick" class="row"></div>'+
+  '<label class="field"><select id="chooseVoice" aria-label="选择中文声音"></select></label>'+
+  '<p id="soundTip" class="hint"></p>'+
+  '<div class="row voiceHeading"><label for="zhRate">中文语速</label><button id="normalZh" title="恢复正常语速"><output id="rateText"></output>　重置</button></div>'+
+  '<input id="zhRate" type="range" min=".75" max="1.25" step=".05" aria-label="中文语速" value="'+rate+'">'+
+  '<div class="row rateMarks"><span>慢一点</span><span>自然原速</span><span>快一点</span></div>'+
+  '<p id="vDetails" class="voiceNote"></p><div role="status" id="vStatus"></div>'+
+  '<div class="cols soundActions"><button class="alt" id="testVoice"><i id="testMark">'+icon('play')+'</i><span id="testLabel">试听这句</span></button><button id="useVoice" class="primary">应用声音</button></div>')
+ const sel=$('chooseVoice'),container=$('voiceQuick')
+ const view={refresh}
+ voiceSheet=view
+ function showRate(){
+  byId('rateText',rate.toFixed(2)+'×')
+  $('zhRate').value=rate
+ }
+ function update(){
+  const list=chineseVoices()
+  chosen=chooseById(list,key)
+  const web=remote(chosen)
+  const anyNatural=list.some(v=>enhanced(v)&&mainland(v))
+  sel.value=key
+  for(const btn of container.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.key===key))
+  $('useVoice').disabled=!chosen&&!!key
+  $('testVoice').disabled=!chosen
+  const detail=chosen?(chosen.name+' · '+chosen.lang):''
+  const tipText=chosen?(web?'试听或应用后，朗读时会把中文文本发给浏览器的语音服务。原音频留在本机。':'本机合成，中文文本留在设备上。'):
+   (key?'上次选择的声音暂时不可用，请重新选择。':'暂时没有可用的本机普通话声音。')
+  byId('soundTip',tipText)
+  $('soundTip').classList.toggle('remoteNote',web)
+  byId('vDetails',detail+(anyNatural?'':(detail?'。':'')+'未发现普通话自然语音。可下载播放器后用 Microsoft Edge 打开，再点“刷新列表”。'))
+  byId('vStatus','')
+ }
+ function selectKey(k){stopTest();key=k;update()}
+ function refresh(force=false){
+  if(voiceSheet!==view||!$('dialog').open||!$('chooseVoice'))return
+  const list=chineseVoices(),stamp=list.map(voiceId).join('/')
+  if(!force&&stamp===seen)return
+  seen=stamp
+  const prev=chooseById(list,key);if(prev&&key)key=voiceId(prev)
+  const local=bestLocal(list)
+  const locals=list.filter(v=>!remote(v)),nets=list.filter(remote)
+  const group=(title,arr)=>arr.length?'<optgroup label="'+title+'">'+arr.map(v=>'<option value="'+esc(voiceId(v))+'">'+esc(shortVoice(v)+' · '+v.lang)+'</option>').join('')+'</optgroup>':''
+  sel.innerHTML='<option value="">自动 · '+esc(local?named(local)+'（本机）':'本机普通话')+'</option>'+
+   (key&&!prev?'<option value="'+esc(key)+'">原声音暂不可用</option>':'')+
+   group('本机语音',locals)+group('在线语音 · 联网合成中文',nets)
+  const picks=list.filter(v=>mainland(v)&&enhanced(v)).slice(0,2)
+  if(!picks.length&&nets.length)picks.push(nets.find(mainland)||nets[0])
+  if(!picks.length&&locals.length>1)picks.push(locals[1])
+  const options=[['','本机自动'],...picks.map(v=>[voiceId(v),named(v)+(remote(v)?' · 在线':' · 本机')])]
+  container.hidden=picks.length===0
+  container.innerHTML=options.map(([k,label])=>'<button data-key="'+esc(k)+'" title="'+esc(label)+'"><span>'+esc(label)+'</span></button>').join('')
+  for(const b of container.querySelectorAll('button'))b.onclick=()=>selectKey(b.dataset.key)
+  update()
+ }
+ sel.onchange=()=>selectKey(sel.value)
+ $('zhRate').oninput=()=>{stopTest();byId('vStatus','');rate=Number($('zhRate').value);showRate()}
+ $('normalZh').onclick=()=>{stopTest();rate=1;showRate();byId('vStatus','')}
+ $('reloadVoices').onclick=()=>{stopTest();refresh(true);byId('vStatus','检测到 '+chineseVoices().length+' 个中文声音。')}
+ $('testVoice').onclick=()=>{
+  if(previewSpeech){stopTest();byId('vStatus','已停止试听');return}
+  const v=chooseById(chineseVoices(),key)
+  if(!v||remote(v)&&voiceId(v)!==key){refresh(true);return}
+  try{
+   const u=previewSpeech=utterance(quote,v,rate,true)
+   const finish=(message)=>{if(u!==previewSpeech)return;stopTest();if(voiceSheet===view)byId('vStatus',message)}
+   $('testMark').innerHTML=icon('pause');byId('testLabel','停止试听')
+   byId('vStatus',remote(v)?'正在准备在线语音…':'正在准备…')
+   u.onstart=()=>{if(u===previewSpeech)byId('vStatus','正在试听 '+named(v)+' · '+rate.toFixed(2)+'×')}
+   u.onend=()=>finish('试听结束，点击“应用声音”保存选择。')
+   u.onerror=()=>finish(remote(v)?'在线语音暂不可用，请检查网络或切换本机声音。':'该声音暂时不可用，请换一个声音。')
+   previewTimeout=setTimeout(()=>finish('等待语音超时，请换一个声音再试。'),Math.max(13000,quote.length*600/rate+5500))
+   speechSynthesis.speak(u)
+  }catch{stopTest();byId('vStatus','当前环境不支持语音试听，请用桌面浏览器打开。')}
+ }
+ $('useVoice').onclick=()=>{
+  const selected=chooseById(chineseVoices(),key)
+  if(key&&!selected){refresh(true);return}
+  approvedVoice=remote(selected)?voiceId(selected):''
+  try{if(approvedVoice)localStorage.setItem('echo:allowedVoice:2',approvedVoice);else localStorage.removeItem('echo:allowedVoice:2')}catch{}
+  cfg.voice=key;cfg.zhRate=rate;persist();close()
+  if(step().id==='N'&&!cur().n)offset=0
+  updateVoiceStatus();renderPhase()
+  tip('中文朗读已设置为 '+(selected?named(selected):'本机自动')+' · '+rate.toFixed(2)+'×')
+ }
+ showRate();refresh(true)
+}
+function refreshVoices(){if(voiceSheet)voiceSheet.refresh();updateVoiceStatus()}
+function observeVoices(){
+ const synth=window.speechSynthesis
+ if(synth?.addEventListener)synth.addEventListener('voiceschanged',refreshVoices)
+ else if(synth)synth.onvoiceschanged=refreshVoices
+ refreshVoices()
+ setTimeout(refreshVoices,900)
+}
+function msNow(){return performance.now()/1000}
+function elapsed(){
+ if(!playing)return offset
+ if(speechPending)return 0
+ return Math.min(step().time,base+Math.max(0,(source?audio.currentTime:msNow())-begin))
+}
+function kill(){
+ playing=false;token++;speechPending=false;spokenHint='';clearTimeout(waitTimer);clearTimeout(retrySpeech)
+ clearTimeout(timer);clearTimeout(voiceTimer);cancelAnimationFrame(handle)
+ if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
+ if(spoken){spoken.onend=spoken.onerror=spoken.onstart=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
+}
+function halt(){
+ if(!playing)return
+ offset=spoken?0:elapsed();kill();renderPhase()
+}
+function reset(i=idx,p=0,r=1,resume=false){
+ kill();idx=i;phase=p;round=r;offset=0;ended=false
+ render()
+ if(resume)run()
+}
+function nextIndex(d,wrap){
+ const n=model.rows.length
+ for(let k=1;k<=n;k++){
+  let j=idx+d*k
+  if(j<0||j>=n){if(!wrap)return -1;j=(j+n)%n}
+  if(!only||model.rows[j].fav)return j
+ }
+ return -1
+}
+function move(d){let j=nextIndex(d,true);if(j<0){tip('请先收藏一个片段');return}reset(j,0,1,playing)}
+function forward(){
+ if(phase+1<plan().length){phase++;run();return}
+ if(round<rounds()){round++;phase=0;run();return}
+ const j=cfg.next?nextIndex(1,cfg.loop):-1
+ if(j!==-1){reset(j,0,1,true);return}
+ ended=true;phase=0;round=1;kill();render()
+}
+function playClip(ctx,clip,when,rate,skip=0){
+ const buf=model.tracks[clip.track||0].buffer
+ const player=ctx.createBufferSource(), amp=ctx.createGain()
+ player.buffer=buf;player.playbackRate.value=rate
+ const len=clip.b-clip.a-skip*rate, duration=len/rate
+ if(duration<=.0001)return null
+ let fade=Math.min(.004,duration/3)
+ amp.gain.setValueAtTime(0,when)
+ amp.gain.linearRampToValueAtTime(1,when+fade)
+ amp.gain.setValueAtTime(1,when+duration-fade)
+ amp.gain.linearRampToValueAtTime(0,when+duration)
+ player.connect(amp);amp.connect(ctx.destination)
+ player.start(when,clip.a-(model.tracks[clip.track||0].origin||0)+skip*rate,len)
+ return player
+}
+function run(){
+ kill();ended=false
+ const p=step(), id=token
+ if(p.id==='N'&&!cur().n&&!cur().zh){offset=0;renderPhase();return nativeDialog('这一句缺少中文。可以补充译文，或选择 TMTT 直接练习。')}
+ if(offset>=p.time-.002)offset=0
+ base=offset;begin=msNow();playing=true
+ const done=()=>{if(id!==token||!playing)return;offset=0;forward()}
+ const wait=()=>{timer=setTimeout(done,Math.max(0,p.time-base)*1000)}
+ function failed(isN){
+  if(id!==token||!playing)return
+  if(!isN){kill();renderPhase();tip('本机示例声音不可用。可导入自己的音频。',6500);return}
+  if(spoken){spoken.onend=spoken.onerror=spoken.onstart=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
+  clearTimeout(voiceTimer);tip('这句暂时无法朗读。请在“中文声音”里试听其他声音，或配对录音。',5000)
+  byId('zh',cur().zh);byId('cue','看中文');begin=msNow();base=0;wait()
+ }
+ try{
+  if(p.id==='S'||p.id==='MT'){wait()}
+  else if(model.edition&&p.id!=='N'){startSpeech(p,id,done)}
+  else if(p.clip&&!model.demo){
+   const ctx=initAudio();begin=ctx.currentTime
+   source=playClip(ctx,p.clip,begin,cfg.speed,offset)
+   if(!source){timer=setTimeout(done,0)}else source.onended=done
+  }else{
+   const isN=p.id==='N',word=isN?cur().zh:cur().en
+   offset=0;base=0
+   const startDeadline=msNow()+1.8
+   function prepare(){
+    if(id!==token||!playing)return
+    const selected=isN&&cfg.voice?chooseById(chineseVoices(),cfg.voice):null
+    const v=pickVoice(isN)
+    if((!v||(isN&&cfg.voice&&!selected))&&window.speechSynthesis&&msNow()<startDeadline){
+     speechPending=true;waitTimer=setTimeout(prepare,130);return
+    }
+    if(!v||!word||!window.speechSynthesis){speechPending=false;failed(isN);return}
+    if(isN&&cfg.voice&&!selected)tip('所选声音暂不可用，改用本机普通话。')
+    say(v)
+   }
+   function say(v){
+    if(id!==token||!playing)return
+    let u,started=false
+    const backup=()=>{
+     if(id!==token||!playing||u&&spoken!==u)return
+     clearTimeout(voiceTimer);speechPending=false
+     if(u){u.onstart=u.onend=u.onerror=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
+     if(remote(v)&&!started){
+      const fallback=isN?bestLocal():localEnglish()
+      if(fallback){
+       tip('在线朗读暂时不可用，这句改用本机声音。')
+       speechPending=true;retrySpeech=setTimeout(()=>say(fallback),40);return
+      }
+     }
+     failed(isN)
+    }
+    try{
+     u=spoken=utterance(word,v,isN?cfg.zhRate:cfg.speed,isN)
+     spokenHint=remote(v)?'在线朗读':'本机朗读';speechPending=true
+     u.onstart=()=>{
+      if(id!==token||spoken!==u)return
+      started=true;speechPending=false;begin=msNow()
+      clearTimeout(voiceTimer);voiceTimer=setTimeout(backup,Math.max(12,p.time*4+3,word.length*.55/u.rate+3)*1000)
+      renderPhase()
+     }
+     u.onend=()=>{if(spoken===u&&id===token){speechPending=false;done()}}
+     u.onerror=backup
+     voiceTimer=setTimeout(backup,remote(v)?8500:5000)
+     speechSynthesis.speak(u)
+    }catch{backup()}
+   }
+   prepare()
+  }
+  if(playing){renderPhase();tick()}
+ }catch(e){kill();renderPhase();tip('无法播放这一段。请换用桌面版 Chrome 或重新导入音频。',5500)}
+}
+function toggle(){
+ if(playing){halt();return}
+ if(ended&&cfg.next){const i=model.rows.findIndex(s=>!only||s.fav);reset(Math.max(0,i))}
+ if(!(model.demo&&!model.edition)){try{initAudio()}catch{tip('此浏览器不支持 Web Audio');return}}
+ run()
+}
+function seek(value){
+ const p=step()
+ if(p.id!=='MT'&&p.id!=='S'&&(!p.clip||(model.demo&&!model.edition))){tip('系统朗读只能从本句开头播放');return}
+ const resume=playing;kill();offset=clamp(value,0,.999)*p.time;ended=false
+ if(resume)run();else renderPhase()
+}
+function listLabel(s,i){return cfg.screen==='hide'?'片段 '+pad(i+1):s.en||(cfg.screen==='both'&&s.zh)||'片段 '+pad(i+1)}
+function renderList(scroll=true){
+ const sc=$('list'), old=sc.scrollTop
+ let num=0
+ sc.innerHTML=model.rows.map((s,i)=>{
+  if(only&&!s.fav)return ''
+  num++
+  return '<div class="item '+(idx===i?'active':'')+'" data-index="'+i+'"><button class="pick" aria-label="播放第 '+(i+1)+' 段" '+(idx===i?'aria-current="true"':'')+'><span class="idno">'+(idx===i?icon('audio'):pad(i+1))+'</span><span class="itemtext"><span>'+esc(listLabel(s,i))+'</span><small>'+stamp(s.a,true)+' – '+stamp(s.b,true)+'　·　'+(s.b-s.a).toFixed(1)+' s</small></span></button><button class="dots '+(s.fav?'starred':'')+'" aria-label="编辑第 '+(i+1)+' 段" title="编辑、收藏或拆分">'+icon(s.fav?'star':'dots')+'</button></div>'
+ }).join('')||'<div class="empty">还没有收藏的片段<br>点星标即可收藏，方便集中复习。</div>'
+ byId('badge',num);sc.scrollTop=old
+ const active=sc.querySelector('.active')
+ if(scroll&&active){
+  const a=active.getBoundingClientRect(),b=sc.getBoundingClientRect()
+  if(a.bottom>b.bottom-4)sc.scrollTop+=a.bottom-b.bottom+6
+  else if(a.top<b.top+4)sc.scrollTop+=a.top-b.top-6
+ }
+ $('only').setAttribute('aria-pressed',String(only))
+}
+function render(){
+ const s=cur(),n=model.rows.length
+ byId('title',model.title);$('title').title=model.title
+ byId('kind',model.edition?'CNN 10 · 新闻原声 · '+stamp(model.edition.a)+' – '+stamp(model.edition.b):model.excerpt?'本地录音 · 选段':model.demo?'示例练习':model.stride>1?'双语录音':'本地音频')
+ byId('duration',model.edition?stamp(model.edition.b-model.edition.a):model.demo?'约 '+stamp(model.rows.at(-1).b):stamp(model.excerpt?model.rows.at(-1).b-model.rows[0].a:model.tracks[0].buffer.duration))
+ updateBar();updateVoiceStatus()
+ byId('count',n+' 个片段');byId('pos',pad(idx+1));byId('total','/ '+pad(n))
+ $('fav').classList.toggle('starred',!!s.fav);$('fav').setAttribute('aria-pressed',String(!!s.fav))
+ $('eyes').innerHTML=icon(cfg.screen==='hide'?'hide':'eye')
+ all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
+ byId('speedLabel',Number.isInteger(cfg.speed)?cfg.speed.toFixed(1)+'×':cfg.speed+'×')
+ const z=cfg.rounds[mode]
+ byId('repLabel',z?z+' 遍':'循环');$('repeat').title='每句练习次数'+(mode==='TNET'&&cfg.warm?'（另加 3 遍热身）':'')
+ let lack=model.rows.filter(r=>!r.zh&&!r.n).length
+ $('native').classList.toggle('highlight',!!lack)
+ byId('natLabel',lack?'添加中文':model.rows.some(r=>r.n)?'字幕与音轨':'双语字幕')
+ renderList();renderPhase()
+}
+function renderPhase(){
+ const s=cur(),ps=plan(),p=ps[phase]
+ const hide=cfg.screen==='hide', lack=!s.zh&&!s.n
+ const label=hide?'盲听练习':s.en||(model.edition?'原声片段 '+pad(idx+1):'片段 '+pad(idx+1))
+ byId('en',label);$('en').className=hide||!s.en?'placeholder':label.length>68?'long':''
+ byId('zh',hide?'点击眼睛图标显示字幕':cfg.screen==='en'?'':s.zh||(s.n?'已配对中文录音':''))
+ if(!hide&&lack&&cfg.screen==='both'){
+  $('zh').innerHTML='<button id="addNative">'+icon('captions')+'生成中文字幕或导入译文</button>'
+  $('addNative').onclick=()=>nativeDialog()
+ }
+ const speaking=['MT','ET'].includes(p.id)
+ if((model.demo&&!model.edition))for(const item of ps)if(item.name==='原声')item.name='英文'
+ const description=p.id==='MT'?'轮到你说':p.id==='ET'?'和原声一起说':p.id==='N'?'听中文':p.id==='S'?(ps[phase+1]?.id==='ET'?'准备同步说':p.name):phase===0?'听原声':mode==='TMTT'?'听原声对照':'再听一遍'
+ $('play').innerHTML=icon(playing?'pause':'play')
+ $('play').setAttribute('aria-label',playing?'暂停':'播放')
+ byId('cue',ended?'本轮完成':!playing&&offset>0?'已暂停':(model.demo&&!model.edition)?description.replace('原声','英文'):description)
+ $('cue').className=speaking?'speak':p.id==='S'?'silent':''
+ byId('round',rounds()===1?'':'第 '+round+' 遍')
+ $('phases').innerHTML=ps.map((x,i)=>'<button data-step="'+i+'" aria-pressed="'+(i===phase)+'" title="从这里播放 · '+x.name+'" class="'+(x.id==='S'?'pause':'step')+(['ET','MT'].includes(x.id)?' talk':'')+(phase===i?' on':'')+'">'+(x.id==='S'?x.time.toFixed(1)+'s':'<strong>'+x.id+'</strong><span>'+x.name+'</span>')+'</button>').join('')
+ $('wave').classList.toggle('voiceOnly',!!((model.demo&&!model.edition)||!p.clip)&&p.id!=='S'&&p.id!=='MT')
+ peakCache=null;drawWave()
+}
+function peaksFor(p,n){
+ const clip=p.clip||cur(),buf=model.tracks[clip.track||0]?.buffer, values=[]
+ if(buf){
+  const data=buf.getChannelData(0),from=Math.floor((clip.a-(model.tracks[clip.track||0].origin||0))*buf.sampleRate),nSamples=(clip.b-clip.a)*buf.sampleRate/n
+  for(let i=0;i<n;i++){
+   let peak=0
+   for(let j=Math.floor(from+i*nSamples);j<from+(i+1)*nSamples;j+=Math.max(1,Math.floor(nSamples/140)))peak=Math.max(peak,Math.abs(data[j]||0))
+   values.push(Math.sqrt(peak))
+  }
+  let max=Math.max(...values,.02)
+  return values.map(x=>x/max)
+ }
+ for(let i=0;i<n;i++){
+  let x=i/n, f=.5+.5*Math.cos(x*37+idx+Math.sin(12*x))
+  values.push(.07+(.2+f*.73)*(.46+.54*Math.abs(Math.sin(41*i+idx)))*Math.pow(Math.sin(Math.PI*x),.35))
+ }
+ return values
+}
+function drawWave(){
+ const view=fit($('wave'));if(!view)return
+ const {w,h,g}=view,p=step(),now=elapsed(),pct=clamp(now/p.time,0,1),n=Math.floor(w/(w<420?4:5)),gap=w/n
+ if(!peakCache||peakCache.length!==n)peakCache=peaksFor(p,n)
+ const talk=p.id==='MT'||p.id==='ET', idle=p.id==='S'
+ const fill=talk?'#009b83':'#315df6'
+ g.lineCap='round';g.lineWidth=gap*.6
+ for(let i=0;i<n;i++){
+  let size=idle?.035:p.id==='MT'?.07+.17*(1-pct):peakCache[i]
+  const x=(i+.5)*gap,v=Math.max(.6,size*(h-5)*.48)
+  g.strokeStyle=x<=w*pct?fill:talk?'#99dbcf':idle?'#c6d3e9':playing?'#b5caf8':'#86a8fc'
+  g.beginPath();g.moveTo(x,h/2-v);g.lineTo(x,h/2+v);g.stroke()
+ }
+ const x=clamp(pct*w,3,w-3);g.fillStyle=fill;g.fillRect(x-1,3,2,h-6);g.beginPath();g.arc(x,3,3,0,Math.PI*2);g.fill()
+ byId('elapsed',stamp(now,true));byId('length',stamp(p.time,true))
+ const pre=mode==='TNET'&&cfg.warm&&round<=3
+ byId('note',speechPending?'正在准备声音…':pre?'纯听热身 '+round+' / 3':talk||idle?(p.id==='MT'?'自己说 · ':p.id==='ET'?'同步说 · ':'停顿 · ')+(p.time-now).toFixed(1)+' s':(p.id==='N'?'中文':phase?(model.demo&&!model.edition)?'第二遍英文':'第二遍原声':(model.demo&&!model.edition)?'第一遍英文':'第一遍原声')+((model.demo&&!model.edition)||!p.clip?' · '+(spokenHint||'语音朗读'):''))
+ $('wave').setAttribute('aria-valuenow',Math.round(100*pct))
+}
+function tick(){if(!playing)return;drawWave();handle=requestAnimationFrame(tick)}
+function changeMode(m){
+ if(job)abortJob()
+ if(m!=='TMTT'&&!cur().n&&!cur().zh){wanted=m;return nativeDialog('练习 '+m+' 需要中文。可以自动生成、粘贴译文或导入中文音轨。')}
+ const was=playing;mode=m;wanted=m;reset(idx,0,1,was)
+}
+function favorite(){
+ cur().fav=!cur().fav
+ if(only&&!cur().fav){let j=nextIndex(1,true);if(j>=0)return reset(j,0,1,playing);only=false}
+ render()
+}
+
+let wanted='TNT',undoRows=null
+function stopPreview(){voiceSheet=null;stopTest();if(preview){try{preview.stop()}catch{}preview.disconnect();preview=null}}
+function dialog(title,body){
+ halt();stopPreview();$('notice').hidden=true;byId('modalTitle',title)
+ $('content').innerHTML=body+'<div class="error" role="alert" id="error"></div>'
+ if(!$('dialog').open)$('dialog').showModal()
+ $('dialog').scrollTop=0
+}
+function close(){stopPreview();$('dialog').close()}
+$('close').onclick=close
+$('dialog').addEventListener('close',stopPreview)
+function field(id,title,value,attrs=''){return '<label class="field">'+title+'<input id="'+id+'" value="'+esc(value)+'" '+attrs+'></label>'}
+function num(id,t,v,min,max,step=.1){return field(id,t,v,'type="number" min="'+min+'" max="'+max+'" step="'+step+'"')}
+function select(id,title,choices,v){return '<label class="field">'+title+'<select id="'+id+'">'+choices.map(([value,txt])=>'<option value="'+esc(value)+'" '+(value==v?'selected':'')+'>'+esc(txt)+'</option>').join('')+'</select></label>'}
+function check(id,title,on){return '<label class="check"><input type="checkbox" id="'+id+'" '+(on?'checked':'')+'>'+title+'</label>'}
+function picker(id,title,accept){return '<label class="choose">'+icon('file')+'<span id="'+id+'Name">'+title+'</span><input type="file" accept="'+accept+'" id="'+id+'"></label>'}
+function fileField(id,fn){$(id).onchange=()=>{const f=$(id).files[0];if(f){byId(id+'Name',f.name);if(fn)fn(f)}}}
+const acceptAudio='audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.webm,.mp4', acceptText='.srt,.vtt,.txt,.tsv'
+const isText=f=>/\.(srt|vtt|tsv|txt)$/i.test(f.name)
+const kinds=[['word','单词 / 短语'],['sentence','句子'],['part','长片段'],['fixed','等长切分']]
+const cutting=(type,settings={})=>({type,gap:presets[type][0],min:presets[type][1],max:presets[type][2],threshold:0,pad:.075,...settings})
+function calculate(track,cfg,stride){
+ let rows=splitAudio(track.buffer.getChannelData(0),track.buffer.sampleRate,stride>1?{...cfg,min:.06}:cfg)
+ if(rows.length===0)throw Error('没有检测到可播放的声音，请检查音量，或选择等长切分。')
+ if(stride>1)rows=pairClips(rows,stride)
+ return rows
+}
+async function decode(file){
+ if(!file||file.size===0)throw Error('请选择有内容的音频文件。')
+ try{
+  const input=await file.arrayBuffer()
+  const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,24000)
+  const buffer=await ctx.decodeAudioData(input)
+  if(buffer.numberOfChannels>1){
+   const out=ctx.createBuffer(1,buffer.length,buffer.sampleRate), arr=out.getChannelData(0)
+   for(let k=0;k<buffer.numberOfChannels;k++){
+    const data=buffer.getChannelData(k)
+    for(let i=0;i<arr.length;i++)arr[i]+=data[i]/buffer.numberOfChannels
+   }
+   return {file,buffer:out}
+  }
+  return {file,buffer}
+ }catch{throw Error('无法解码该文件。请尝试较短的 MP3 或 WAV 音频。')}
+}
+function getSourceText(file){return file.text().then(t=>{if(t.includes('\ufffd'))throw Error('字幕编码不正确，请另存为 UTF-8 再导入。');return t})}
+function abortJob(){
+ if(!job)return
+ const j=job;job=null;j.cancelled=true;j.abort?.()
+ $('job').hidden=true;tip('已取消，已完成的片段仍可使用。')
+}
+function showProgress(j,msg,value){
+ if(job!==j)return
+ byId('task',msg)
+ if(value==null)$('progress').removeAttribute('value');else $('progress').value=value
+}
+function startJob(msg){
+ if(job)abortJob();halt();close()
+ const j=job={cancelled:false};$('job').hidden=false;showProgress(j,msg)
+ return j
+}
+function finishJob(j){if(job!==j)return false;job=null;$('job').hidden=true;return true}
+$('cancelJob').onclick=abortJob
+function useModel(newModel,m,i=0){
+ if(!newModel.excerpt)localBank=null
+ model=newModel;only=false;undoRows=null;wanted=m
+ const pos=clamp(i,0,model.rows.length-1)
+ mode=model.rows[pos].zh||model.rows[pos].n?m:'TMTT'
+ reset(pos);$('list').scrollTop=0;renderList()
+}
+function importDialog(pre=[],msg=''){
+ abortJob()
+ let track=pre.find(f=>!isText(f)),caption=pre.find(isText)
+ dialog('导入音频',(msg?'<div class="error">'+esc(msg)+'</div>':'')+
+  picker('audioFile','选择音频或 .echo 练习文件',acceptAudio+',.echo')+
+  '<div id="importOptions"><p>支持 MP3、WAV、M4A 等浏览器可解码的格式。也可以把音频和字幕一起拖到播放器上。</p>'+
+  select('layout','录音内容',[[1,'英文原声'],[2,'中英交替 · 英文、中文'],[3,'已配对 · 英文、中文、英文']],'1')+
+  '<div class="cols">'+select('unit','切分单位',kinds,'sentence')+num('pauseCut','句间停顿（毫秒）',360,60,5000,10)+'</div>'+
+  '<div id="nativeOpts">'+picker('subFile','可选 · 中英字幕或逐句译文',acceptText)+
+  check('chooseParts','长于 2 分钟的录音先选话题',true)+
+  check('autoChinese','自动识别英文并生成中文',true)+
+  '<p class="hint" id="autoHint">使用浏览器的本机识别和翻译功能，首次可能需要下载语言包。没有这些功能时仍可切分，直接练习 TMTT。</p></div>'+
+  '<p class="hint" id="pairHint" hidden>按声音出现的顺序配对。请选择没有片头、提示音或多余朗读的材料。切好后请先核对前两组。</p></div>'+
+  '<div class="actions"><button id="demo" class="alt">使用示例</button><button class="primary" id="goImport">导入并切分</button></div>')
+ const update=()=>{
+  const old=track&&/\.echo$/i.test(track.name),solo=$('layout').value==='1'
+  $('importOptions').hidden=!!old;$('nativeOpts').hidden=!solo;$('pairHint').hidden=solo
+  $('goImport').disabled=!track;byId('goImport',old?'打开练习':'导入并切分')
+  if(track)byId('audioFileName',track.name);if(caption)byId('subFileName',caption.name)
+ }
+ fileField('audioFile',f=>{track=f;update()});fileField('subFile',f=>{caption=f;update()})
+ $('layout').onchange=update
+ $('unit').onchange=()=>{let k=$('unit').value;$('pauseCut').value=presets[k][0];$('pauseCut').disabled=k==='fixed'}
+ $('autoChinese').onchange=()=>$('autoHint').hidden=!$('autoChinese').checked
+ $('demo').onclick=()=>{close();useModel(demo(),'TNT')}
+ $('goImport').onclick=async()=>{
+  if(!track)return
+  if(!$('pauseCut').reportValidity()||!$('pauseCut').value){tip('请选择有效的停顿时长');return}
+  try{initAudio()}catch{}
+  const stride=+$('layout').value,cfgCut=cutting($('unit').value,{gap:+$('pauseCut').value}), auto=stride===1&&$('autoChinese').checked,parts=stride===1&&$('chooseParts').checked
+  const j=startJob('正在读取音频…')
+  try{
+   if(/\.echo$/i.test(track.name)){await restore(track,j);return}
+   const files=await decode(track)
+   if(job!==j)return
+   showProgress(j,'正在分析停顿…')
+   const cs=caption&&stride===1?captions(await getSourceText(caption)):[]
+   let rows=cs[0]?.a!=null?withText([],cs,files.buffer.duration,true):calculate(files,cfgCut,stride)
+   if(cs.length&&cs[0].a==null)rows=withText(rows,cs,files.buffer.duration,false)
+   if(!finishJob(j))return
+   const m=wanted
+   useModel({title:track.name.replace(/\.[^.]+$/,''),demo:false,tracks:[files],rows,cut:cfgCut,stride},m)
+   if(parts&&files.buffer.duration>120&&rows.length>1){openMine(auto);return}
+   if(auto&&rows.some(s=>!s.zh&&!s.n))generateChinese()
+   else tip('已切分为 '+rows.length+' 个片段'+(cs.length&&cs.length!==rows.length?'，字幕数量不一致，请核对。':mode==='TMTT'&&m!=='TMTT'?'，可先练习 TMTT。':'。'))
+  }catch(e){if(finishJob(j))importDialog([track,caption].filter(Boolean),e.message)}
+ }
+ update()
+}
+function nativeDialog(msg='',sub){
+ abortJob()
+ const missing=model.rows.filter(s=>!s.n&&!s.zh).length
+ dialog('字幕与中文音轨',(msg?'<div class="panel">'+esc(msg)+'</div>':'')+
+  (missing?'<button class="primary wide" id="autoMake">'+icon('voice')+'自动生成中文 · 还差 '+missing+' 段</button><p>仅处理缺少中文的片段。使用浏览器本机英译中功能，首次可能需要安装语言包。请核对识别与翻译结果。</p><hr>':'')+
+  picker('captionFile','导入 SRT、VTT 或 TXT 字幕',acceptText)+
+  '<label class="field">逐句粘贴，共 '+model.rows.length+' 段<textarea spellcheck="false" id="linesIn" placeholder="每行一句中文，或用竖线分隔英文与中文。&#10;Good morning. | 早上好。&#10;How are you? | 你好吗？"></textarea></label>'+
+  check('timed','用字幕时间轴重新切分原声',!model.demo&&model.stride===1)+
+  '<p class="hint">纯文本按顺序匹配。启用字幕时间轴会替换现有切点、收藏和中文录音配对。没有时间轴时保留原切点。</p>'+
+  '<div class="actions"><button id="manual" class="alt">编辑当前句</button><button id="applyLines" class="primary">应用字幕</button></div>'+
+  (!model.demo?'<hr><h3>已有整段中文配音</h3><p>按停顿切分中文录音，与当前片段一一对应。请确保中英文的段数和顺序相同。</p>'+picker('audioN','选择中文音轨',acceptAudio):'')+
+  (missing?'<button id="useMirror" class="alt wide">先练 TMTT，无需中文</button>':''))
+ if($('autoMake'))$('autoMake').onclick=generateChinese
+ if($('useMirror'))$('useMirror').onclick=()=>{close();changeMode('TMTT')}
+ if(model.demo||model.stride>1){$('timed').disabled=true;$('timed').checked=false}
+ $('manual').onclick=()=>edit(idx)
+ const readSub=async f=>{try{$('linesIn').value=await getSourceText(f);byId('captionFileName',f.name)}catch(e){tip(e.message)}}
+ fileField('captionFile',readSub);if(sub)readSub(sub)
+ $('applyLines').onclick=()=>{
+  try{
+   const cs=captions($('linesIn').value),timed=$('timed').checked&&cs[0]?.a!=null
+   if(!timed&&cs.length!==model.rows.length){tip('读到 '+cs.length+' 条字幕，共 '+model.rows.length+' 段。请核对行数，或用带时间轴的字幕自动切分。');return}
+   undoRows=model.rows
+   model.rows=withText(model.rows,cs,model.tracks[0]?.buffer.duration,timed)
+
+   close();only=false;let i=timed?0:idx
+   if(model.rows[i].zh||model.rows[i].n)mode=wanted
+   reset(i);tip('已应用 '+model.rows.length+' 条字幕')
+  }catch(e){tip(e.message)}
+ }
+ if($('audioN'))fileField('audioN',async f=>{
+  const j=startJob('正在匹配中文录音…')
+  try{
+   const t=await decode(f)
+   if(job!==j)return
+   let matched=calculate(t,model.cut,1)
+   if(matched.length!==model.rows.length)throw Error('中文切出 '+matched.length+' 段，英文有 '+model.rows.length+' 段。为避免错位，未应用录音。请先调整切分。')
+   if(!finishJob(j))return
+   model.tracks[1]=t;undoRows=null
+   model.rows=model.rows.map((s,i)=>({...s,n:{...matched[i],track:1}}))
+   mode=wanted;reset();tip('已匹配中文音轨')
+  }catch(e){if(finishJob(j))nativeDialog(e.message)}
+ })
+}
+function listenLocal(Recognition,ctx,s,j){
+ return new Promise((resolve,reject)=>{
+  const rec=new Recognition(), dest=ctx.createMediaStreamDestination(), track=dest.stream.getAudioTracks()[0]
+  rec.lang='en-US';rec.processLocally=true;rec.continuous=true;rec.interimResults=true
+  const input=ctx.createBufferSource();input.buffer=model.tracks[0].buffer;input.connect(dest)
+  let result='',done=false,stop,limit
+  const finish=err=>{
+   if(done)return;done=true;clearTimeout(limit);clearTimeout(stop)
+   rec.onend=rec.onresult=rec.onerror=rec.onstart=null
+   try{rec.abort()}catch{}try{input.stop()}catch{}
+   input.disconnect();track.stop();j.abort=null
+   if(err)reject(err);else resolve(result)
+  }
+  j.abort=()=>finish(Error('取消'))
+  rec.onresult=e=>{result=Array.from(e.results,r=>r[0].transcript.trim()).join(' ').trim()}
+  rec.onerror=e=>finish(e.error==='no-speech'?null:Error('本机识别启动失败。请在独立浏览器窗口试用，或添加字幕。'))
+  rec.onend=()=>finish()
+  rec.onstart=()=>{if(!done)input.start(ctx.currentTime+.12,s.a,s.b-s.a)}
+  input.onended=()=>{if(!done)stop=setTimeout(()=>{try{rec.stop()}catch{finish()}},480)}
+  limit=setTimeout(()=>finish(result?null:Error('等候语音识别超时，请尝试导入字幕。')),1000*(s.b-s.a+9))
+  try{rec.start(track)}catch(e){finish(Error('本机不支持识别文件音轨，请改用双语字幕。'))}
+ })
+}
+async function generateChinese(){
+ const missing=model.rows.filter(s=>!s.zh&&!s.n),needASR=missing.some(s=>!s.en)
+ if(!missing.length){close();tip('所有片段都已有中文');return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,Tr=window.Translator
+ if(!Tr?.create||!Tr?.availability||needASR&&(!R?.available||!('processLocally' in R.prototype)||model.demo)){
+  return nativeDialog('已保留切分结果。此环境缺少本机识别或翻译功能。可下载播放器后用桌面 Chrome 打开，或在下方导入中文字幕。')
+ }
+ const j=startJob('正在准备本机语言包…')
+ let translator
+ try{
+  const ctx=initAudio(),opts={langs:['en-US'],processLocally:true},pair={sourceLanguage:'en',targetLanguage:'zh'}
+  const [speech,translation]=await Promise.all([needASR?R.available(opts):'available',Tr.availability(pair)])
+  if(job!==j)return
+  if(translation==='unavailable'||speech==='unavailable')throw Error('此浏览器还不能在本机做英语识别或中文翻译，请导入字幕。')
+  const install=speech!=='available'?R.install(opts):Promise.resolve(true)
+  const create=Tr.create({...pair,monitor(m){m.addEventListener('downloadprogress',e=>showProgress(j,'正在下载翻译语言包…',e.loaded*100))}})
+  const result=await Promise.all([install,create])
+  translator=result[1];if(!result[0])throw Error('未能安装英语识别语言包。')
+  for(let i=0;i<missing.length;i++){
+   if(job!==j)return
+   const s=missing[i]
+   showProgress(j,'本机识别与翻译 · '+(i+1)+' / '+missing.length,100*i/missing.length)
+   const en=s.en||await listenLocal(R,ctx,s,j)
+   if(job!==j)return
+   if(!en)continue
+   s.en=en.trim()
+   const zh=await translator.translate(s.en)
+   if(job!==j)return
+   s.zh=zh.trim()
+   if(i%4===0||s===cur()){renderList(false);renderPhase()}
+  }
+  if(!finishJob(j))return
+  halt();const count=missing.filter(s=>s.zh).length
+  if(cur().zh||cur().n)mode=wanted
+  reset()
+  if(count<missing.length)nativeDialog('有 '+(missing.length-count)+' 段未识别到英文，请为它们补充译文或调整切点。')
+  else tip('已生成 '+count+' 句中文，点击铅笔可校对。')
+ }catch(e){
+  if(finishJob(j)){render();nativeDialog('切分已经完成。'+(e.name==='Error'?e.message:'浏览器没有启用本机语言包，或下载未完成。请重试或导入字幕。'))}
+ }finally{try{translator?.destroy()}catch{}}
+}
+function guide(){
+ dialog('练习指南',
+ '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
+ '<h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。选话题可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
+ '<h3>TNT　双语聆听</h3><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
+ '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
+ '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。此模式不录音。</p>'+
+ '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。默认只用本机语音。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
+ '<p>自动切分依据音量和停顿。若一句被拆成两段，请调大句间停顿，或点击铅笔合并。遇到连读、音乐或嘈杂录音，建议用带时间轴的字幕。</p>'+
+ '<p>点击步骤可以从该处开始，点击原声波形可以定位。示例用浏览器语音朗读，时长和声形为示意。导入后显示实际音频波形。</p>'+
+ '<p class="hint">依据 H. Reeve《Echo: Rebuilding the Natural Reflex of Language》第 12–14 章，PDF 第 123–125、128、134–136、146、148 页。分句参数、TMTT 句尾间隔和控制项是播放器的实现选择。</p>'+
+ '<button class="primary wide" id="ready">开始练习</button>')
+ $('ready').onclick=close
+}
+function settings(conf=cfg){
+ dialog('播放设置',
+ '<h3>TNT / TNET 停顿（秒）</h3><p>书中建议 0.8、0.5、1.2 秒，每处可微调 ±0.2 秒。调整倍速不会改变这三次停顿。</p>'+
+ '<div class="cols trio">'+num('g1','原声后',conf.first,.1,5)+num('g2','中文后',conf.bridge,.1,5)+num('g3','句尾',conf.end,.1,8)+'</div>'+
+ check('warm','TNET 每句先纯听 3 遍，再同步跟读',conf.warm)+
+ '<hr><h3>TMTT 复述时间</h3><p>实际播放时长加上以下余量。句尾沿用上方的间隔。</p>'+
+ num('extra','额外留白（秒）',conf.extra,0,8)+
+ '<button id="openSoundSettings" class="wide" type="button"><span class="row">'+icon('voice')+'中文声音</span><span id="voiceSummary">'+esc(voiceSummary())+'</span></button>'+
+ check('autoNext','练完当前句后自动切换下一句',conf.next)+check('cycle','播到末尾后从头循环',conf.loop)+
+ '<div class="actions"><button id="reset" class="alt">恢复默认</button><button id="saveCfg" class="primary">应用设置</button></div>')
+ $('openSoundSettings').onclick=soundPicker
+ $('reset').onclick=()=>settings(defaults)
+ $('saveCfg').onclick=()=>{
+  if(['g1','g2','g3','extra'].some(k=>!$(k).reportValidity()||$(k).value==='')){tip('请检查时间设置');return}
+  cfg=validCfg({...conf,first:+$('g1').value,bridge:+$('g2').value,end:+$('g3').value,extra:+$('extra').value,warm:$('warm').checked,next:$('autoNext').checked,loop:$('cycle').checked})
+  if(!cfg.voice){approvedVoice='';try{localStorage.removeItem('echo:allowedVoice:2')}catch{}}
+  updateVoiceStatus()
+  persist();close();reset()
+ }
+}
+function choices(speed){
+ const was=playing
+ const values=speed?[.6,.75,.85,.9,1,1.1,1.25,1.5,1.75]:[1,2,3,4,5,6,8,10,0]
+ const current=speed?cfg.speed:cfg.rounds[mode]
+ dialog(speed?'播放速度':mode+' · 每句练习次数',
+ '<div class="options">'+values.map(v=>'<button data-choice="'+v+'" class="'+(v===current?'on':'')+'">'+(v===0?'单句循环':v+(speed?'×':' 遍'))+'</button>').join('')+'</div>'+
+ '<p style="margin-top:16px">'+(speed?'英文及配对录音会随倍速改变音高。中文合成语音单独设置，三次停顿不变。':mode==='TMTT'?'作者建议每句练 5–10 遍。':mode==='TNET'&&cfg.warm?'此处为同步练习次数，另加 3 遍纯听。':'每一遍都包含完整的聆听与停顿。')+'</p>')
+ all('[data-choice]').forEach(b=>b.onclick=()=>{
+  if(speed)cfg.speed=+b.dataset.choice;else cfg.rounds[mode]=+b.dataset.choice
+  persist();close();reset(idx,0,1,was)
+ })
+}
+function sliceDialog(){
+ if(model.edition)return openNews()
+ if(model.excerpt&&localBank)return openMine(false)
+ if(model.demo)return importDialog([], '示例已按句配好。导入自己的音频后就可以调整切分。')
+ abortJob()
+ const c=model.cut
+ dialog('调整切分',
+ '<div class="cols">'+select('kindCut','切分单位',kinds,c.type)+select('orderCut','录音顺序',[[1,'只有英文'],[2,'英、 中'],[3,'英、 中、 英']],model.stride)+'</div>'+
+ '<div class="cols">'+num('gapCut','停顿（毫秒）',c.gap,60,5000,10)+num('maxCut','最长片段（秒）',c.max,.5,90,.1)+'</div>'+
+ '<label class="field" id="thrLabel"><span>静音阈值修正　<output id="thVal">'+c.threshold+' dB</output></span><input type="range" min="-15" max="15" value="'+c.threshold+'" id="threshold"></label>'+
+ '<p id="silenceNote">切得太碎时调大停顿时长，切得太少时调高静音阈值。等长切分会忽略停顿。</p>'+
+ '<div class="panel" id="cutSummary"></div>'+
+ '<p>重新切分会重建列表，清除现有字幕、收藏及另配的中文音轨。可先保存练习，或在切分后撤销一次。</p>'+
+ '<div class="actions"><button class="alt" id="undo" '+(undoRows?'':'disabled')+'>撤销上次编辑</button><button id="applyCut" class="primary">重新切分</button></div>')
+ let rows=null,newCfg,stride,time
+ function refresh(){
+  const type=$('kindCut').value,fixed=type==='fixed'
+  $('gapCut').disabled=fixed;$('threshold').disabled=fixed
+  byId('thVal',$('threshold').value+' dB')
+  $('applyCut').disabled=true;rows=null
+  clearTimeout(time)
+  if(!fixed&&(!$('gapCut').value||!$('gapCut').checkValidity())||!$('maxCut').value||!$('maxCut').checkValidity()){
+   byId('cutSummary','请检查停顿时长和最长片段时间。');return
+  }
+  newCfg=cutting(type,{max:+$('maxCut').value,gap:+$('gapCut').value,threshold:+$('threshold').value});stride=+$('orderCut').value
+  byId('cutSummary','正在预览切分…')
+  time=setTimeout(()=>{
+   if(!$('cutSummary')||!$('dialog').open)return
+   try{
+    rows=calculate(model.tracks[0],newCfg,stride)
+    byId('cutSummary','预计得到 '+rows.length+' 个片段，平均每段 '+(rows.reduce((sum,s)=>sum+s.b-s.a,0)/rows.length).toFixed(1)+' 秒。')
+    $('applyCut').disabled=false
+   }catch(e){byId('cutSummary',e.message)}
+  },130)
+ }
+ $('kindCut').onchange=()=>{const preset=presets[$('kindCut').value];$('gapCut').value=preset[0];$('maxCut').value=preset[2];refresh()}
+ for(const k of ['threshold','gapCut','maxCut','orderCut'])$(k).oninput=refresh
+ refresh()
+ $('applyCut').onclick=()=>{
+  if(!rows)return
+  undoRows={rows:model.rows,stride:model.stride,cut:model.cut,mode}
+  model.rows=rows;model.cut=newCfg;model.stride=stride
+  close();only=false;mode=stride>1?wanted:'TMTT';reset(0)
+  if(stride===1)tip('已重新切分。点击“添加中文”可以生成译文。')
+ }
+ $('undo').onclick=()=>{
+  if(!undoRows)return
+  if(Array.isArray(undoRows))model.rows=undoRows
+  else{model.rows=undoRows.rows;model.stride=undoRows.stride;model.cut=undoRows.cut;mode=undoRows.mode}
+  undoRows=null;only=false;close();reset(Math.min(idx,model.rows.length-1));tip('已撤销')
+ }
+}
+function edit(i){
+ abortJob()
+ const s=model.rows[i],next=model.rows[i+1],dur=model.tracks[0]?.buffer.duration,canSplit=!model.demo&&model.stride===1&&!s.n
+ const cursor=i===idx&&step().id==='T'?s.a+elapsed()*cfg.speed:0
+ const split=s.a+.07<cursor&&cursor<s.b-.07?cursor:(s.a+s.b)/2
+ dialog('编辑片段 '+pad(i+1),
+  (model.demo?'':'<div class="cols">'+num('sa','开始（秒）',fixed(s.a),0,fixed(dur),.001)+num('sb','结束（秒）',fixed(s.b),0,Math.ceil(dur*1000)/1000,.001)+'</div><button class="alt wide" id="tryClip">'+icon('play')+'试听原声</button>')+
+  field('newEn','英文原文',s.en||'','maxlength="1200" placeholder="可选"')+
+  field('newZh','中文译文',s.zh||'','maxlength="1200" placeholder="用于中文朗读"')+
+  (s.n?check('useN','保留配对的中文录音，优先于文字朗读',true):'')+check('mark','收藏这一句',s.fav)+
+  (canSplit?'<hr><label class="field">拆分位置　<output id="splitPos">'+split.toFixed(2)+' 秒</output><input id="cutAt" type="range" step=".01" min="'+s.a+'" max="'+s.b+'" value="'+split+'"></label><div class="cols"><button class="alt" id="divide">在此拆分</button><button class="alt" id="merge" '+(next&&!next.n?'':'disabled')+'>与下句合并</button></div><p>拆分后原字幕保留在前半句，可分别修改。合并会保留中间的原始停顿。</p>':'')+
+  '<div class="actions"><button id="cancelEdit">取消</button><button class="primary" id="applyEdit">保存修改</button></div>')
+ function read(){
+  const a=model.demo?s.a:+$('sa').value,b=model.demo?s.b:Math.min(+$('sb').value,dur)
+  if(!model.demo&&(!$('sa').value||!$('sb').value||!isFinite(a+b)||b<=a+.02||a<0||a>=dur||+$('sb').value>dur+.001)){tip('请检查起止时间，结束应晚于开始并在录音范围内。');return}
+  return {...s,a,b,en:$('newEn').value.trim(),zh:$('newZh').value.trim(),fav:$('mark').checked,n:$('useN')?.checked?s.n:null}
+ }
+ function replace(amount,...rows){
+  undoRows=model.rows;model.rows=model.rows.slice();model.rows.splice(i,amount,...rows)
+
+  close();only=false
+  if(!rows[0].n&&!rows[0].zh&&mode!=='TMTT')mode='TMTT'
+  else if((rows[0].n||rows[0].zh)&&wanted!=='TMTT')mode=wanted
+  reset(i);tip('已保存片段')
+ }
+ $('cancelEdit').onclick=close
+ $('applyEdit').onclick=()=>{const v=read();if(v)replace(1,v)}
+ if(!model.demo)$('tryClip').onclick=()=>{
+  const v=read();if(!v)return
+  stopPreview()
+  const ctx=initAudio();preview=playClip(ctx,v,ctx.currentTime,1)
+ }
+ if(canSplit){
+  $('cutAt').oninput=()=>byId('splitPos',(+$('cutAt').value).toFixed(2)+' 秒')
+  $('divide').onclick=()=>{
+   let v=read(),k=+$('cutAt').value;if(!v)return
+   if(k<=v.a+.05||k>=v.b-.05){tip('请在片段内部选择拆分点');return}
+   replace(1,{...v,b:k},{a:k,b:v.b})
+  }
+  $('merge').onclick=()=>{
+   const v=read()
+   if(!v||!next)return
+   if(next.b<=v.a){tip('下一段时间早于当前段，请先调整边界。');return}
+   replace(2,{...v,b:Math.max(v.b,next.b),en:[v.en,next.en].filter(Boolean).join(' '),zh:[v.zh,next.zh].filter(Boolean).join(' '),fav:v.fav||next.fav})
+  }
+ }
+}
+function download(blob,name){
+ const link=document.createElement('a'),url=URL.createObjectURL(blob)
+ link.download=name;link.href=url;document.body.appendChild(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function saveProject(){
+ const header={format:'Echo1',title:model.title,demo:model.demo,edition:model.edition,excerpt:!!model.excerpt,rows:model.rows,cut:model.cut,stride:model.stride,tracks:model.tracks.map(t=>({size:t.file.size,name:t.file.name,type:t.file.type})),idx,cfg,mode}
+ const buf=new TextEncoder().encode(JSON.stringify(header)), len=new DataView(new ArrayBuffer(4))
+ len.setUint32(0,buf.length,true)
+ download(new Blob([len.buffer,buf,...model.tracks.map(t=>t.file)],{type:'application/octet-stream'}),model.title+'.echo')
+}
+async function restore(file,j){
+ const bad=()=>{throw Error('练习文件不完整或格式不兼容，请重新选择。')}
+ const size=new DataView(await file.slice(0,4).arrayBuffer()).getUint32(0,true)
+ if(size>16e6||size+4>file.size)bad()
+ const d=JSON.parse(await file.slice(4,4+size).text())
+ if(d.format!=='Echo1'||!Array.isArray(d.rows)||!d.rows.length||d.rows.length>40000||!Array.isArray(d.tracks)||d.tracks.length!==0&&d.demo||d.tracks.length>2||d.tracks.length===0&&!d.demo||!['TNT','TNET','TMTT'].includes(d.mode))bad()
+ let at=4+size
+ const tracks=[]
+ for(const f of d.tracks){
+  if(!Number.isSafeInteger(f.size)||f.size<=0||at+f.size>file.size)bad()
+  const piece=new File([file.slice(at,at+f.size)],String(f.name),{type:String(f.type)})
+  tracks.push(await decode(piece));at+=f.size
+  if(job!==j)return
+ }
+ const validClip=(s,track)=>{
+  if(!Number.isFinite(s.a)||!Number.isFinite(s.b)||s.a<0||s.b<=s.a||s.b-s.a>7200||(!d.demo&&(!tracks[track]||s.b>tracks[track].buffer.duration+.002)))bad()
+  return {a:s.a,b:s.b,track}
+ }
+ const rows=d.rows.map(s=>{
+  const n=s.n&&!d.demo?validClip(s.n,s.n.track===1?1:0):null
+  return {...validClip(s,0),en:String(s.en||'').slice(0,5000),zh:String(s.zh||'').slice(0,5000),fav:!!s.fav,n}
+ })
+ let cut={...cutDefaults}
+ if(d.cut&&Object.keys(presets).includes(d.cut.type)){
+  cut=cutting(d.cut.type)
+  for(let [k,lo,hi] of [['max',.5,90],['gap',60,5000],['threshold',-15,15]])if(Number.isFinite(d.cut[k]))cut[k]=clamp(d.cut[k],lo,hi)
+ }
+ if(!finishJob(j))return
+ cfg=validCfg({...d.cfg,voice:cfg.voice,zhRate:cfg.zhRate})
+ updateVoiceStatus()
+ const edition=null
+  localBank=null
+  useModel({tracks,rows,demo:!!d.demo,edition,excerpt:!d.demo&&!!d.excerpt,title:String(d.title||'我的练习'),cut,stride:[1,2,3].includes(d.stride)?d.stride:1},d.mode,Number.isInteger(d.idx)?d.idx:0)
+ tip('已恢复练习进度')
+}
+function waveFile(rows){
+ const hz=24000, chunks=[],timeline=[]
+ for(const s of rows)timeline.push(...stagePlan(s,mode,cfg,mode==='TNET'&&cfg.warm?4:1))
+ const length=timeline.reduce((n,p)=>n+Math.round(p.time*hz),0)
+ if(length>hz*3600)throw Error('合成时长超过 60 分钟，请改用收藏筛选一部分片段，或导出当前句。')
+ const header=new DataView(new ArrayBuffer(44)),u=(i,x)=>header.setUint32(i,x,true),us=(i,x)=>header.setUint16(i,x,true)
+ function tag(at,s){for(let i=0;i<s.length;i++)header.setUint8(at+i,s.charCodeAt(i))}
+ tag(0,'RIFF');u(4,36+length*2);tag(8,'WAVE');tag(12,'fmt ');u(16,16);us(20,1);us(22,1);u(24,hz);u(28,hz*2);us(32,2);us(34,16);tag(36,'data');u(40,length*2)
+ chunks.push(header)
+ for(const p of timeline){
+  let n=Math.round(p.time*hz),pcm=new Int16Array(n)
+  if(p.clip){
+   const track=model.tracks[p.clip.track||0].buffer,arr=track.getChannelData(0),start=p.clip.a*track.sampleRate,rate=track.sampleRate/hz*cfg.speed
+   for(let i=0;i<n;i++){
+    const x=start+i*rate,k=Math.floor(x),val=(arr[k]||0)*(1-x+k)+(arr[k+1]||0)*(x-k)
+    pcm[i]=Math.round(32767*clamp(val,-1,1)*Math.min(i/96,(n-1-i)/96,1))
+   }
+  }else if(p.id!=='S'&&p.id!=='MT')throw Error('缺少中文录音，不能将系统朗读直接写入 WAV。')
+  chunks.push(pcm)
+ }
+ return new Blob(chunks,{type:'audio/wav'})
+}
+function saveDialog(){
+ if(model.edition)return saveStory()
+ const rows=only?model.rows.filter(s=>s.fav):model.rows
+ const canWav=s=>!model.demo&&(mode==='TMTT'||!!s.n)
+ const canAll=!!rows.length&&rows.every(canWav),canCurrent=canWav(cur())
+ dialog('保存练习',
+ '<h3>继续上次练习</h3><p>保存为 .echo 文件，包含原音频、切点、字幕、收藏、当前片段和设置。下次点“导入音频”打开即可继续。</p>'+
+ '<button id="saveProject" class="primary wide">'+icon('save')+'保存练习文件</button>'+
+ '<button id="saveSrt" class="alt wide" '+(rows.some(s=>s.en||s.zh)?'':'disabled')+'>导出字幕 · SRT</button>'+
+ '<hr><h3>导出 '+mode+' 练习音频</h3>'+
+ '<p>按当前倍速与停顿合成，每句一遍。TNT 和 TNET 的原声音轨相同，TNET 需你同步开口。TMTT 会保留复述空白。</p>'+
+ (!canAll?'<p class="hint">'+(model.demo?'本篇由浏览器朗读，可保存为 .echo 练习。导入音频后可导出 WAV。':'系统朗读不能直接录入 WAV。要导出完整的双语练习，请配对中文音轨，或保存上面的 .echo 练习文件。')+'</p>':'')+
+ '<div class="cols"><button class="alt" id="wavOne" '+(canCurrent?'':'disabled')+'>当前句 WAV</button><button class="alt" id="wavAll" '+(canAll?'':'disabled')+'>'+(only?'收藏':'全部')+' WAV</button></div>')
+ $('saveProject').onclick=()=>{saveProject();close()}
+ $('saveSrt').onclick=()=>{
+  function code(t){let ms=Math.round(t*1000);return pad(Math.floor(ms/3600000))+':'+pad(Math.floor(ms/60000)%60)+':'+pad(Math.floor(ms/1000)%60)+','+String(ms%1000).padStart(3,'0')}
+  const srt=rows.filter(s=>s.en||s.zh).map((s,i)=>[i+1,code(s.a)+' --> '+code(s.b),s.en,s.zh].filter(Boolean).join('\n')).join('\n\n')
+  download(new Blob(['\ufeff',srt],{type:'text/plain;charset=utf-8'}),model.title+'.srt');close()
+ }
+ const wave=one=>{try{download(waveFile(one?[cur()]:rows),model.title+'-'+mode+(one?'-'+pad(idx+1):'')+'.wav');close()}catch(e){tip(e.message)}}
+ $('wavOne').onclick=()=>wave(true);$('wavAll').onclick=()=>wave(false)
+}
+
+function entities(s){
+ const names={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',rsquo:'’',lsquo:'‘',ldquo:'“',rdquo:'”',hellip:'…'}
+ return String(s||'').replace(/&(#x[\da-f]+|#\d+|\w+);/ig,(v,k)=>{
+ if(k[0]!=='#')return typeof names[k]==='string'?names[k]:v
+ const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1))
+ return n>0&&n<0x110000?String.fromCodePoint(n):''})
+}
+function cleanLine(s){
+ return entities(s).replace(/<[^>]*>/g,' ').replace(/(?:>>|♪|♫|【[^】]+】)|\[(?:[^\[\]]{1,90})\]/g,' ').replace(/\s+/g,' ').trim()
+}
+function transition(phrase){
+ let s=cleanLine(phrase).replace(/^[^a-z0-9]+/i,'').toLowerCase()
+ if(/^(?:now,? )?(?:let['’]s (?:start|begin|kick off|get started)|we(?:['’]ll)? (?:start|begin|kick off) (?:today|with|in|our)|we['’]re (?:starting|beginning)|first (?:up|today|on)|our (?:first|top|lead) story|we turn first|want to (?:begin|start)|our lead today)/.test(s))return 'start'
+ if(/^(?:now,? |and |all right,? )?(?:time (?:now )?for (?:some |our |a |the )?(?:shout|school shout)|shout[- ]?out time|we['’]ve got (?:time for )?(?:one |two |some )?shout|i['’]ve got time for (?:two |some )?shout|before we (?:go|say goodbye)|it['’]s (?:time (?:now )?for )?(?:our )?shout)|(?:let['’]s|time to) close out|^that['’]s (?:all|our show|our time) for (?:this|today)|^all right.{0,35}shout[- ]?out/.test(s))return 'end'
+ if(/^(?:(?:and |but |all right,? |well,? |okay,? |ok,? |finally,? |so,? ))?(?:in other news|in (?:sports|science|space|technology|entertainment|business|weather) news|across the pond|next up\b|up next|on to (?:our|the)|now[ ,]+(?:to |on to|for (?:a |some |the |our )|let['’]s |turning |we (?:head|turn|travel|go|take)|we['’]re (?:heading|going)|in (?:other|sports) news|back (?:to|here in) |here['’]s|switching |check (?:this|it)|we know it['’]s)|we (?:now )?(?:turn|head|travel|move on) to\b|turning (?:now |our attention )?to|switching gears|moving on|from .{2,32} (?:we (?:head|go)|let['’]s head) |meanwhile,? in |for our (?:next|final|last) story|our (?:next|final|last) story|last (?:but not least|up)|finally,? (?:today|an? |we|let)|let['’]s (?:go to|head|turn|take a trip|switch|move on|travel|check out)|here['’]s (?:a look at|one for)|question for (?:all|you)|it['’]s (?:time )?(?:now )?for (?:a |our )?(?:quick |10[- ]second|ten[- ]second|pop)|time for (?:a |our )?(?:did you know|10[- ]second|ten[- ]second|pop quiz)|pop quiz|10[- ]second trivia|ten[- ]second trivia|today['’]?s (?:story|10|ten).*10|the story (?:that['’]s )?(?:earning|getting)|this (?:next|last) story)/.test(s))return 'new'
+ if(/^(?:接下来|今天的第一条|第一条新闻|再来看|下面关注|另一则消息|最后来看|换个话题)/.test(phrase))return 'new'
+ return ''
+}
+const stopWords=new Set(('what that with this would could their there they them these those were from about then when into just your have going been will thing came some three four which more back said than also time much like through other right look people year only last very here take over every think know well first story next news today really says thanks want after once kind because before around world things minute still while already long same even where between during under another down make most come watch gonna years morning across week coming getting turn good part let asked open video north start minutes school class allright happy welcome five told ten never past best always full show each talk students words million give great correct biggest among tell such').split(' '))
+function keysOf(r){
+ return (r.en||'').toLowerCase().match(/[a-z][a-z-]{3,}|(?:ai|eu|uk|us|nasa)\b/g)?.filter(w=>!stopWords.has(w))||[]
+}
+function titleFor(rows,type=true){
+ let corpus=rows.map(v=>v.en||v.zh||'').join(' '),first=rows[0]?.en||rows[0]?.zh||''
+ if(!corpus.trim())return '按停顿分段'
+ for(const [p,t] of [[/\bGoogle\b.*\b(?:school|AI)/i,'学校能关掉 AI 搜索摘要吗？'],[/\beuro (?:bills|notes)|European Central Bank/i,'欧元纸币的新设计'],[/\bBadlands\b.*\b(?:fossil|skull)/i,'在恶地国家公园寻找化石'],[/Merriam-Webster|word of the year/i,'年度词汇背后的故事'],[/Harbin|Songhua River/i,'哈尔滨的冰雪世界'],[/Minimum wage/i,'最低工资的变化'],[/\bG20\b/i,'二十国集团峰会'],[/\bHelios\b.*\bsun\b/i,'用太阳照片做成的雕塑'],[/\b(?:burning|fire)\b.*\b(?:house|home|family)\b/i,'火灾中的救援'],[/\bskateboard\w*\b.*\bBangladesh\b/i,'孟加拉国街头的滑板少年']])if(type&&p.test(corpus))return t
+ const score=new Map()
+ for(const [i,r] of rows.entries())for(const k of new Set(keysOf(r)))score.set(k,(score.get(k)||0)+(i<3?1.65:1))
+ const words=[...score].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([s])=>corpus.match(new RegExp('\\b'+s+'\\b','i'))?.[0]||s)
+ return words.length?words.map(s=>s[0].toUpperCase()+s.slice(1)).join(' · '):(first.slice(0,45)||'片段练习')
+}
+function topicsFor(rows,news=false){
+ const n=rows.length
+ if(!n)return []
+ const flags=rows.map(r=>transition(r.en||r.zh||'')),supported=rows.some(s=>s.en||s.zh)
+ let lo=0,hi=n
+ if(news||rows.slice(0,16).some(s=>/c[n]n\s*10|Coy Wire/i.test(s.en||''))){
+  const open=flags.findIndex((f,i)=>f==='start'&&i<23&&rows[i].a-rows[0].a<65)
+  if(open>=0)lo=open
+  const last=flags.findIndex((f,i)=>f==='end'&&i>lo+3&&rows[i].a>rows[0].a+(rows[n-1].b-rows[0].a)*.53)
+  if(last>lo)hi=last
+ }
+ const wordbags=rows.map(keysOf)
+ const len=(i,j)=>rows[j-1].b-rows[i].a
+ const strength=rows.map((s,i)=>{
+  if(!i)return 0
+  let gap=Math.max(0,s.a-rows[i-1].b)
+  if(!supported)return Math.min(7,gap*4)
+  const left=new Set(wordbags.slice(Math.max(lo,i-4),i).flat()),right=new Set(wordbags.slice(i,i+4).flat())
+  const common=[...left].filter(k=>right.has(k)).length
+  const punctuation=/[.?!。！？]["”]?$/.test(rows[i-1].en||rows[i-1].zh||'')
+  return (punctuation?1.5:-2.5)+Math.min(3,gap*2.4)+(common?Math.max(-2,1-common*.85):1.6)+(/^(?:and|but|because|he|she|it|they|which|that|so)\b/i.test(s.en||'')?-1:0)
+ })
+ const edges=[lo]
+ for(let i=lo+1;i<hi;i++)if((flags[i]==='new'||flags[i]==='start')&&len(edges.at(-1),i)>=18&&len(i,hi)>=13){
+   if(!/^(?:that|and|but|to|of|with|for|from|the|a|an|it)$/i.test((rows[i-1].en||'').split(/\s+/).at(-1)||''))edges.push(i)
+ }
+ edges.push(hi)
+ let output=[]
+ for(let t=0;t<edges.length-1;t++){
+  const start=edges[t],end=edges[t+1]
+  let i=start
+  while(i<end){
+   let best=end
+   if(len(i,end)>120){
+    let top=-Infinity
+    for(let j=i+1;j<end;j++){
+      const d=len(i,j)
+      if(d>120&&j>i+1)break
+      const tail=len(j,end),diff=Math.abs(88-d)
+      let score=strength[j]-diff*.10-(d<60?(60-d)*.36+4:0)-(tail<25?12:tail<60?5:0)
+      if(score>top){best=j;top=score}
+    }
+   }
+   const seg=rows.slice(i,best)
+   output.push({i,j:best,a:rows[i].a,b:rows[best-1].b,seconds:len(i,best),label:titleFor(seg,news),preview:(seg[0].en||seg[0].zh||'').slice(0,100),basis:!supported?'停顿':flags[i]||i===lo?'话题':'分段'})
+   i=best
+  }
+ }
+ return output
+}
+
+
+const newstore='echo:news:v4:'
+function readOwn(k,d=null){try{return JSON.parse(localStorage.getItem(newstore+k)??'null')??d}catch{return d}}
+function writeOwn(k,v){try{localStorage.setItem(newstore+k,JSON.stringify(v));return true}catch{return false}}
+function localEnglish(){return voices().filter(v=>!remote(v)&&/^en(-|_|$)/i.test(v.lang)).sort((a,b)=>((/^en-US/i.test(b.lang)?4:0)+(enhanced(b)?2:0)+(/Zira/i.test(b.name)?1:0))-((/^en-US/i.test(a.lang)?4:0)+(enhanced(a)?2:0)+(/Zira/i.test(a.name)?1:0)))[0]}
+
+// CNN 10. Only the time boundaries and study hints ship with the player.
+// The caption text is resolved at runtime. Never substitute TTS for news audio.
+const directory='https://www.listeningexpress.com/cnn10/'
+const seedNames=["2026-12-18 Merriam-Webster’s 2026 Word of the Year says it all","2026-12-17 Kickflips in saris：How skateboarding is helping Bangladesh’s street kids","2026-12-16 Canada’s new foreign spy agency"]
+const seedTitle=['学校能关掉谷歌 AI 搜索吗？','G20 峰会上的分歧','加拿大将设立对外情报机构']
+const official='https://www.youtube.com/watch?v=5y2_gYFcMEk&t=32s'
+const reviewedHints={
+ 1:['先看佛罗里达。多国领导人齐聚迈阿密附近的特朗普度假村。','他们来多拉尔高尔夫度假村参加二十国集团峰会。','主要经济体的领导人每年在这里会面，讨论国际事务。','今年的两大议题是人工智能和俄乌战争。','峰会的决定可能影响就业、物价、技术和国际关系。','中美领导人谈到了两国在全球人工智能竞争中的角色。','其他与会者则呼吁加强风险防范。','俄罗斯总统普京远程参会，并批评了因战争而实施的国际制裁。','多位领导人当场反驳，呼吁俄罗斯停止入侵乌克兰。','普京总统，发动战争是您的选择。','我们听过您开战的理由。您随时可以结束战争，为什么不选今天？'],
+ 2:['加拿大要认真开展情报工作了。这里说的可不是新一部邦德电影。','总理马克·卡尼宣布，加拿大将首次设立专门的对外情报机构。','类似美国的中央情报局或英国的军情六处。','加拿大已经有了安全情报局。','它负责调查恐怖主义和外国干预等威胁。','新机构将扩大海外秘密情报收集，涉及外交、贸易和国际政治。','收集情报，目的不只是更了解世界。','还要让加拿大人掌握更多主动权，把精力放在能掌控的事上。','预判危险，抓住机会，作出明智选择，让国家更强大。','从保卫边境到巩固北极地区的主权，','再到防范网络攻击，保护关键系统和基础设施，','政府始终把保障加拿大人的安全当作根本职责。','各国常借助情报，在别国公开决策前了解对方的打算。','情报活动也涉及隐私、监管和国际法。加拿大希望借此更独立地决策。']
+}
+const lessonCuts=[
+ [32.299,0,0,'先来看看谷歌和学校之间的事。'],
+ [36.615,1,5,'谷歌上个月受到了批评。'],
+ [38.52,2,4,'谷歌当时宣布，学校如果关闭 AI 功能，可能连普通搜索也用不了。'],
+ [45.25,5,6,'谷歌当时的说法是，搜索和 AI 已经深度结合。'],
+ [48.56,7,1,'要把两者分开，几乎做不到。'],
+ [53.259,10,0,'学校、家长和政界人士都表示反对。'],
+ [56.939,12,0,'现在谷歌改口了，AI 可以关掉。'],
+ [60.99,13,3,'谷歌说，未来几个月，中小学管理人员和家长将有新的选择。'],
+ [65.76,15,5,'他们可以关掉 AI 摘要等功能，继续使用普通搜索。'],
+ [71.01,18,1,'接下来是谷歌与美国联邦贸易委员会拟议的十亿美元和解案。'],
+ [76.91,20,4,'委员会称，谷歌未经家长同意，就给不满十三岁的孩子开通了聊天机器人。'],
+ [83.64,23,1,'这涉嫌违反美国的儿童网络隐私保护法。'],
+ [88.55,25,2,'谷歌同意和解，但没有承认这些指控。'],
+ [92.35,27,0,'如果达成，这将是该法实施以来金额最大的和解案。'],
+ [97.97,30,0,'此前，TikTok的和解金额是四亿美元。']
+]
+function studyRows(cues){
+ const part=cues.filter(c=>c.a>=32.29&&c.b<=102.115)
+ const words=part.map(c=>cleanLine(c.en).split(/\s+/))
+ const valid=part.length===32&&Math.abs(part[0].a-32.299)<.02&&Math.abs(part.at(-1).b-102.11)<.02&&/\bGoogle\b/i.test(part[0].en)
+ const index=(i,k=0)=>words.slice(0,i).reduce((n,w)=>n+w.length,0)+k
+ return lessonCuts.map(([a,i,k,zh],n)=>{
+  const next=lessonCuts[n+1],b=next?.[0]??102.11
+  const en=valid?words.flat().slice(index(i,k),next?index(next[1],next[2]):undefined).join(' '):''
+  return {a,b,en,zh,fav:false}
+ })
+}
+function episode(stem){
+ if(typeof stem!=='string'||!/^(20\d\d-\d\d-\d\d) [^\/\\?#\u0000-\u001f]{1,280}$/u.test(stem))return null
+ const date=stem.slice(0,10),id=encodeURIComponent(stem)
+ if(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return null
+ return {date,stem,url:directory+'cnn10%20'+id,source:directory+id+'.html'}
+}
+function episodeList(html,day){
+ const dates=new Map()
+ for(const m of html.matchAll(/href\s*=\s*["'](?:https?:\/\/(?:www\.)?listeningexpress\.com\/cnn10\/|\/cnn10\/|\.\/)?(20\d\d-\d\d-\d\d(?:%20| )[^"<>]*?)\.html["']/ig)){
+  try{
+   const ep=episode(entities(decodeURIComponent(m[1])))
+   if(ep&&ep.date<=day&&ep.date>=seedNames.at(-1).slice(0,10)&&!dates.has(ep.date))dates.set(ep.date,ep)
+  }catch{}
+ }
+ return [...dates.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6)
+}
+const musicCue=s=>/♪|♫|\b(?:music|singing|sings|theme song|song playing|instrumental|musical interlude)\b/i.test(s)
+function seedStory(cues=[]){
+ const ep=episode(seedNames[0])
+ return {...ep,source:official,title:seedTitle[0],a:32.299,b:102.11,rows:studyRows(cues)}
+}
+// Estimate word offsets only inside a caption. Favor punctuation and short,
+// contiguous sense groups. Require both a story opening and a transition.
+function storyFrom(ep,cues){
+ const seed=seedNames.indexOf(ep.stem)
+ if(cues.length<20||cues.some((c,i)=>!Number.isFinite(c.a+c.b)||c.a<0||c.b<=c.a||c.b>1800||(i&&c.a<cues[i-1].a)))return null
+ const clear=(a,b)=>!cues.some(c=>c.a<b+1&&c.b>a-1&&musicCue(c.en))
+ if(seed===0){
+  const story=seedStory(cues)
+  return story.rows[0].en&&clear(story.a,story.b)?story:null
+ }
+ const words=[]
+ for(const c of cues){
+  const line=cleanLine(c.en)
+  if(!line)continue
+  const tokens=line.split(/\s+/)
+  tokens.forEach((word,j)=>{
+   const time=k=>fixed(c.a+(c.b-c.a)*k/tokens.length)
+   words.push({word,a:time(j),b:time(j+1),first:!j})
+  })
+ }
+ const text=(i,j)=>words.slice(i,j).map(w=>w.word).join(' ')
+ const stop=w=>/[.!?]["'”’]?$/.test(w)&&!/^(?:[A-Z]\.){1,4}$|^(?:Mr|Dr|Ms|Mrs|St|U\.S)\.$/.test(w)
+ const markers=[]
+ for(let i=0;i<words.length;i++){
+  const w=words[i],prev=words[i-1]
+  if(!w.first&&!stop(prev.word))continue
+  const chunk=text(i,i+18)
+  let flag=transition(chunk)
+  if(seed===2&&/^You know, it has been a while/i.test(chunk))flag='end'
+  if(flag&&(!markers.length||w.a-words[markers.at(-1).i].a>2.5))markers.push({i,flag})
+ }
+ for(let k=0;k+1<markers.length;k++){
+  const {i,flag}=markers[k],j=markers[k+1].i
+  if(flag!=='start'&&flag!=='new')continue
+  const a=words[i].a,b=words[j-1].b
+  if(a<13||a>510||b-a<60||b-a>120||j-i<86||!stop(words[j-1].word)||!clear(a,b))continue
+  if(/(?:shout[- ]?out|trivia|pop quiz|10.second|after the break|sponsor|did you know|give us ten minutes)/i.test(text(i,j)))continue
+  if(words.slice(i+1,j).some((w,n)=>w.a-words[i+n].b>2))continue
+  let rows=[]
+  for(let start=i;start<j;){
+   let best=start+1,score=-Infinity
+   for(let x=start+1;x<=j;x++){
+    const dur=words[x-1].b-words[start].a,tail=b-words[x-1].b
+    if(dur>9.5&&x>start+1)break
+    const word=words[x-1].word
+    const val=(x===j?14:stop(word)?6:/[,;:]$/.test(word)?3:words[x].first?1:0)-Math.abs(5.5-dur)-(dur<2?8:0)-(x<j&&tail<2?8:0)
+    if(val>score){best=x;score=val}
+   }
+   rows.push({a:words[start].a,b:best===j?b:words[best].a,en:text(start,best),zh:'',fav:false})
+   start=best
+  }
+  const hints=reviewedHints[seed]
+  if(hints?.length===rows.length)rows.forEach((r,i)=>r.zh=hints[i])
+  return {...ep,a,b,title:seedTitle[seed]||titleFor(rows),rows}
+ }
+ return null
+}
+async function readRemote(url,range){
+ if(!url.startsWith(directory))throw Error('来源不符')
+ const control=new AbortController(),timer=setTimeout(()=>control.abort(),range?35000:20000)
+ try{
+  const headers=range?{Range:'bytes='+range.join('-')}:{}
+  const response=await fetch(url,{headers,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:range?'no-store':'no-cache',signal:control.signal})
+  const max=range?range[1]-range[0]+1:3500000
+  if(response.status!==(range?206:200)||Number(response.headers.get('content-length'))>max){
+   control.abort()
+   throw Error('该来源暂不支持分段读取')
+  }
+  const reader=response.body.getReader(),blocks=[]
+  let size=0
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   size+=value.length
+   if(size>max){control.abort();throw Error('响应超出范围')}
+   blocks.push(value)
+  }
+  if(range&&size!==max)throw Error('片段不完整')
+  const bytes=new Uint8Array(size)
+  let pos=0
+  for(const block of blocks){bytes.set(block,pos);pos+=block.length}
+  return range?bytes:new TextDecoder().decode(bytes)
+ }finally{clearTimeout(timer)}
+}
+// The feed's MP3 files have an ID3 tag, a metadata-only Info frame,
+// then constant bitrate Layer III audio. Reject variable or unknown formats.
+function frame(bytes,i=0){
+ const v=(bytes[i+1]>>3)&3,f=bytes[i+2],code=f>>4
+ if(bytes[i]!==255||(bytes[i+1]&230)!==226||v===1||!code||code===15)return null
+ const hz=[44100,48000,32000][(f>>2)&3]/(v===3?1:v===2?2:4)
+ if(!hz)return null
+ const kb=(v===3?[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320]:[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160])[code]
+ const samples=v===3?1152:576,mono=bytes[i+3]>>6===3
+ const n=Math.floor(kb*125*samples/hz)+((f>>1)&1)
+ return {hz,kb,n,samples,info:4+(v===3?(mono?17:32):(mono?9:17))}
+}
+async function bounds(ep){
+ const chunk=(a,b)=>readRemote(ep.url+'.mp3',[a,b])
+ const first=await chunk(0,9)
+ const str=(bytes,i,n)=>String.fromCharCode(...bytes.slice(i,i+n))
+ if(str(first,0,3)!=='ID3'||first.slice(6).some(v=>v>127))throw Error('无法核对音频标签')
+ const at=10+first.slice(6).reduce((n,b)=>128*n+b,0)
+ if(at>1024*1024)throw Error('标签过大')
+ let info,base
+ if(at===147&&seedNames.includes(ep.stem)){
+  info=await chunk(at,at+185)
+  base=frame(info)
+ }else{
+  base=frame(await chunk(at,at+3))
+  if(base)info=await chunk(at,at+base.n+3)
+ }
+ if(!base||str(info,base.info,4)!=='Info')throw Error('这期暂不支持按时间取原声')
+ const audio=frame(info,base.n),meta=new DataView(info.buffer)
+ if(!audio||audio.hz!==base.hz||(meta.getUint32(base.info+4)&3)!==3)throw Error('缺少时长信息')
+ const seconds=meta.getUint32(base.info+8)*audio.samples/audio.hz
+ const byteRate=audio.kb*125,total=meta.getUint32(base.info+12)-base.n
+ if(seconds<ep.b||seconds>1800||Math.abs(total-seconds*byteRate)>audio.n*2)throw Error('音频时间轴无法确认')
+ return {at:at+base.n,byteRate,audio}
+}
+async function speechTrack(ep,ctx){
+ const {at,byteRate,audio}=await bounds(ep)
+ const start=Math.floor((ep.a-.35)*byteRate),end=Math.ceil((ep.b+.18)*byteRate)
+ const bytes=await readRemote(ep.url+'.mp3',[at+start,at+end])
+ const match=i=>{const f=frame(bytes,i);return f&&f.kb===audio.kb&&f.hz===audio.hz?f:null}
+ let pos=-1
+ for(let i=0;i<=audio.n+2;i++){
+  const x=match(i),y=x&&match(i+x.n)
+  if(y&&match(i+x.n+y.n)){pos=i;break}
+ }
+ if(pos<0)throw Error('无法定位语音')
+ let last=pos,count=0
+ while(last+4<=bytes.length){
+  const p=match(last)
+  if(!p)throw Error('音频帧不连续')
+  if(last+p.n>bytes.length)break
+  last+=p.n;count++
+ }
+ const buffer=await ctx.decodeAudioData(bytes.slice(pos,last).buffer)
+ // Account for the encoder and decoder priming on a raw Layer III slice.
+ const origin=Math.round((start+pos)*audio.hz/(audio.samples*byteRate))*audio.samples/audio.hz-1105/audio.hz
+ if(Math.abs(buffer.duration-count*audio.samples/audio.hz)>.085||origin+buffer.duration<ep.b-.02)throw Error('声音时间轴不符')
+ return {buffer,origin}
+}
+
+// Prefer quiet points close to the caption boundary. The story start and end
+// never move and neighboring practice segments always meet at one sample.
+function alignRows(rows,track){
+ const data=track.buffer.getChannelData(0),sr=track.buffer.sampleRate
+ const energy=t=>{
+  const pos=Math.round((t-track.origin)*sr),span=Math.round(sr*.018)
+  let value=0
+  for(let n=pos-span;n<=pos+span;n+=3)value+=data[n]*data[n]
+  return value
+ }
+ for(let i=1;i<rows.length;i++){
+  const prev=rows[i-1],next=rows[i],at=next.a
+  let best=at,score=energy(at)*.55
+  for(let k=-24;k<=24;k++){
+   const t=at+k*.01
+   if(t-prev.a<1||next.b-t<1)continue
+   const value=energy(t)*(1+k*k/130)
+   if(value<score){score=value;best=t}
+  }
+  prev.b=next.a=fixed(best)
+ }
+}
+
+
+let localBank=null,bookshelf=[seedStory()],checking=false,report='正在检查新一期',touched=false
+const storyKey=s=>'echo:original:1:'+s.date+':'+s.a
+function saveStory(){
+ const info={idx,mode,favorites:model.rows.map(r=>!!r.fav),zh:model.rows.map(r=>r.zh||'')}
+ const yes=writeOwn(storyKey(model.edition),info)
+ tip(yes?'已将进度、收藏和中文提示保存在本机。':'本机存储不可用，进度未保存。')
+}
+function openStory(story){
+ const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:typeof saved?.zh?.[i]==='string'?saved.zh[i]:r.zh}))
+ const m={title:story.title,demo:true,rows,tracks:[],stride:1,edition:story,cut:{...cutDefaults}}
+ useModel(m,['TNT','TNET','TMTT'].includes(saved?.mode)?saved.mode:'TNT',Number.isInteger(saved?.idx)?saved.idx:0)
+}
+function ensureSpeech(m,ctx){
+ if(m.tracks[0])return Promise.resolve(m.tracks[0])
+ if(!m.pending)m.pending=speechTrack(m.edition,ctx).then(t=>{
+  alignRows(m.rows,t);m.tracks[0]=t
+  if(model===m){peakCache=null;renderList(false);drawWave()}
+  return t
+ }).finally(()=>{m.pending=null})
+ return m.pending
+}
+function startSpeech(p,id,done){
+ const ctx=initAudio(),m=model
+ speechPending=true
+ ensureSpeech(m,ctx).then(()=>{
+  if(id!==token||!playing||model!==m)return
+  speechPending=false;begin=ctx.currentTime
+  source=playClip(ctx,p.clip,begin,cfg.speed,offset)
+  if(source)source.onended=done
+  else done()
+ }).catch(()=>{
+  if(id!==token||model!==m)return
+  kill();renderPhase();sourceFailure()
+ })
+}
+function storyLink(ep){
+ return '<a target="_blank" rel="noopener noreferrer" href="'+esc(ep.source)+'">'+(ep.source===official?'在 CNN 10 官方频道查看原片 ↗':'查看当期节目与字幕 ↗')+'</a>'
+}
+function sourceFailure(){
+ const s=model.edition
+ dialog('暂时无法读取原声','<p>请检查网络或稍后重试。播放器只接受可定位的原声片段，不会用英语合成音替代。</p><p class="nCredit">'+storyLink(s)+'　'+stamp(s.a)+' – '+stamp(s.b)+'</p><button class="primary wide" id="again">重试当前片段</button>')
+ $('again').onclick=()=>{close();run()}
+}
+function wholeStory(){
+ const m=model,s=m.edition
+ if(!s)return
+ const ctx=initAudio()
+ dialog('整条听 · '+stamp(s.b-s.a),
+  '<p class="panel">'+esc(m.title)+'<br>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+'</p>'+
+  '<div id="wholeLine" class="listenLine" lang="en"></div>'+
+  '<input aria-label="整条听进度" id="wholeTime" type="range" value="0" min="0" step=".05" max="'+(s.b-s.a)+'">'+
+  '<div class="nActions"><span id="wholeNow">正在准备原声…</span><span>原速 · '+stamp(s.b-s.a)+'</span></div>'+
+  '<div class="actions"><button class="alt" id="lineByLine">练当前句</button><button class="primary" id="wholePlay" disabled>加载中…</button></div>'+
+  '<p class="nCredit">'+storyLink(s)+'</p>')
+ const bar=$('wholeTime'),btn=$('wholePlay'),active=()=>$('dialog').open&&model===m&&bar===$('wholeTime')
+ let pos=0,from=0,node=null,current=0,ready=false
+ const show=()=>{
+  if(!active())return
+  bar.value=pos;byId('wholeNow',stamp(pos)+' / '+stamp(s.b-s.a))
+  current=Math.max(0,m.rows.findLastIndex(r=>r.a<=s.a+pos))
+  byId('wholeLine',cfg.screen==='hide'?'盲听练习':m.rows[current].en||'第 '+(current+1)+' 段')
+  btn.textContent=node?'暂停':pos>=s.b-s.a-.01?'从头听':'播放'
+ }
+ const pause=()=>{
+  if(node){
+   pos=Math.min(s.b-s.a,ctx.currentTime-from);node.onended=null;node.stop();node.disconnect()
+   node=null;preview=null
+  }
+  show()
+ }
+ const play=()=>{
+  if(!ready||!active())return
+  if(pos>=s.b-s.a-.01)pos=0
+  initAudio();from=ctx.currentTime-pos
+  const src=node=preview=playClip(ctx,s,ctx.currentTime,1,pos)
+  src.onended=()=>{if(node!==src||!active())return;node=preview=null;pos=s.b-s.a;show()}
+  const paint=()=>{if(!active()||node!==src)return;pos=Math.min(s.b-s.a,ctx.currentTime-from);show();requestAnimationFrame(paint)}
+  paint()
+ }
+ btn.onclick=()=>node?pause():play()
+ bar.oninput=()=>{const value=+bar.value,was=!!node;pause();pos=value;show();if(was)play()}
+ $('lineByLine').onclick=()=>{pause();close();reset(current,0,1,true)}
+ ensureSpeech(m,ctx).then(()=>{
+  if(!active())return
+  ready=true;btn.disabled=false;play()
+ }).catch(()=>{if(active()){byId('wholeNow','原声加载失败，请检查网络。');btn.disabled=false;btn.textContent='重试';btn.onclick=wholeStory}})
+}
+function updateBar(){
+ const local=!model.demo,ep=model.edition||bookshelf[0]
+ byId('newsDate',ep.date.replaceAll('-','.'))
+ byId('newsStatus',checking?'正在检查新一期':report)
+ $('myTopics').hidden=!local;$('whole').hidden=!model.edition
+ $('newsBar').classList.toggle('has-local',local)
+ $('slice').innerHTML=model.edition?icon('list')+'选题':icon('cut')+'切分'
+ $('slice').title=model.edition?'选择新闻':'调整切分'
+ $('save').innerHTML=icon('save')+(model.edition?'保存进度':'保存练习')
+}
+function showTopics(){
+ if(!$('newsList'))return
+ byId('refreshReport',checking?'正在检查更新…':report)
+ $('refreshNews').disabled=checking
+ $('newsList').innerHTML=bookshelf.map((s,i)=>
+  '<button type="button" class="headItem" data-book="'+i+'" aria-pressed="'+(model.edition?.date===s.date)+'"><span class="itemBody"><b>'+esc(s.title)+'</b><small>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+' · '+(s.rows[0].zh?'中文提示':'英文字幕')+'</small></span><span class="headTime">'+stamp(s.b-s.a)+'<small>'+s.rows.length+' 段</small></span></button>'
+ ).join('')
+ for(const b of $('newsList').querySelectorAll('button'))b.onclick=()=>{
+  const story=bookshelf[+b.dataset.book]
+  close()
+  if(model.edition?.date!==story.date)openStory(story)
+ }
+}
+function openNews(){
+ dialog('CNN 10 新闻原声','<div class="nActions"><span id="refreshReport"></span><button id="refreshNews" class="alt">检查更新</button></div>'+
+  '<div id="newsList" class="nList"></div><p class="hint">打开时自动检查新一期，每条约 1–2 分钟。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。新一期可先用 TMTT 练习，再按需添加中文。</p>'+
+  '<p class="nCredit">'+storyLink(model.edition||bookshelf[0])+'</p>')
+ $('refreshNews').onclick=()=>{loadSeed();refreshNews(false)}
+ showTopics()
+}
+function refreshView(){updateBar();if($('dialog').open)showTopics()}
+async function fetchStory(ep){
+ const raw=await readRemote(ep.url+'.vtt')
+ if(!raw.trimStart().startsWith('WEBVTT'))return null
+ return storyFrom(ep,captions(raw))
+}
+async function refreshNews(auto){
+ if(checking)return
+ checking=true;refreshView()
+ try{
+  const day=new Date(Date.now()+28800000).toISOString().slice(0,10)
+  const list=await readRemote(directory)
+  const recent=episodeList(list,day)
+  if(!recent.length)throw Error('暂无目录')
+  const items=recent.filter(ep=>ep.stem!==seedNames[0]&&!bookshelf.some(s=>s.date===ep.date))
+  const results=await Promise.allSettled(items.map(fetchStory))
+  for(const r of results)if(r.status==='fulfilled'&&r.value)bookshelf.push(r.value)
+  bookshelf.sort((a,b)=>b.date.localeCompare(a.date))
+  bookshelf=bookshelf.slice(0,8)
+  if(!bookshelf.some(s=>s.stem===seedNames[0]))bookshelf.push(seedStory())
+  if(auto&&!touched&&!playing&&!job&&!$('dialog').open&&model.edition&&bookshelf[0].date>model.edition.date)openStory(bookshelf[0])
+  report=recent[0].date>bookshelf[0].date?'新一期暂无可用片段':bookshelf.length+' 条新闻 · 每条 1–2 分钟'
+  if(model.edition&&model.edition.date<bookshelf[0].date)report='有更新 · 点选话题'
+ }catch{report='目录未连接 · 可重试'}finally{checking=false;refreshView()}
+}
+async function loadSeed(){
+ const idx=bookshelf.findIndex(s=>s.stem===seedNames[0])
+ if(idx<0||bookshelf[idx].rows[0].en)return
+ try{
+  const story=await fetchStory(bookshelf[idx])
+  if(!story)return
+  const n=bookshelf.findIndex(s=>s.stem===story.stem)
+  if(n<0)return
+  bookshelf[n]=story
+  if(model.edition?.stem===story.stem&&model.rows.length===story.rows.length){
+   model.rows.forEach((r,i)=>{if(!r.en)r.en=story.rows[i].en})
+   render()
+  }
+  refreshView()
+ }catch{}
+}
+function bootNews(){
+ $('chooseStory').onclick=openNews
+ $('whole').onclick=wholeStory
+ $('myTopics').onclick=()=>openMine(false)
+ for(const ev of ['pointerdown','keydown','drop','input','click'])host.addEventListener(ev,()=>{touched=true},{capture:true,once:true})
+ openStory(bookshelf[0])
+ const sync=auto=>{loadSeed();refreshNews(auto)}
+ sync(true)
+ setInterval(()=>{if(!document.hidden)sync(false)},3*3600000)
+ window.addEventListener('online',()=>sync(false))
+}
+function builtInFile(){return initial}
+
+function card(t,i,news){
+ const col=news?'data-news-topic':'data-local-topic'
+ const len=t.seconds>=.5?stamp(t.seconds):'<1s'
+ return '<button type="button" class="headItem" '+col+'="'+i+'"><span class="itemBody"><b>'+esc(t.label)+'</b><small>'+esc(t.preview||'按语音停顿和时长估算')+'</small></span><span class="headTime">'+(news?'约 ':'')+esc(len)+'<small>'+(t.j-t.i)+' 句</small></span></button>'
+}
+function openMine(auto=false){
+ if(model.demo||!model.tracks?.length){
+  importDialog()
+  return
+ }
+ if(!localBank||!model.excerpt)localBank={source:model,mode:wanted}
+ const base=localBank.source,rows=base.rows
+ const useText=rows.some(s=>s.en||s.zh),isCNN=rows.slice(0,15).some(s=>/cnn\s*(?:10|ten)|Coy Wire/i.test(s.en||''))
+ const items=topicsFor(rows,isCNN)
+ const missing=rows.some(x=>!x.zh&&!x.n)
+ const partList=items.map((t,i)=>card({...t,label:stamp(t.a)+' – '+stamp(t.b)+(useText?'  '+t.label:''),preview:useText?t.preview:'第 '+(t.i+1)+' 至 '+t.j+' 句 · 按停顿分段'},i,false)).join('')
+ dialog('本地录音选段',
+  '<p class="nIntro">'+(useText?'根据字幕转场、停顿和时长估算话题边界。':'没有字幕，先按停顿和时长分组。搭配英文 SRT 或 VTT 可以识别话题转场。')+' 选一段练习，随时可以回到整期。</p>'+
+  '<div class="nActions"><b>'+items.length+' 个选段</b><button id="allParts" class="alt">使用整期</button></div>'+
+  '<div id="mineList" class="nList">'+partList+'</div>'+
+  (missing&&base.stride===1?check('localGloss','为选中的片段自动生成中文',auto):'')+
+  '<details class="newsDetails"><summary>自选开始句和结束句</summary><div class="cols">'+num('lStart','从第几句开始',1,1,rows.length,1)+num('lEnd','到第几句结束',items[0]?.j||rows.length,1,rows.length,1)+'</div><button id="customRange" class="primary wide">练习选中范围</button></details>'+
+  '<p class="hint">保留录音的原始时间轴。保存选段时，.echo 文件包含完整录音。要保留单独编辑的选段，请先保存练习。</p>')
+ const load=t=>{
+  const gen=$('localGloss')?.checked
+  const target=t?{...base,excerpt:true,title:useText&&t.label?t.label:base.title+' · '+stamp(rows[t.i].a),rows:rows.slice(t.i,t.j)}:base
+  const desired=localBank.mode
+  close();useModel(target,desired)
+  if(gen&&target.rows.some(x=>!x.zh&&!x.n))generateChinese()
+  else tip('已载入 '+target.rows.length+' 句'+(t?' · '+stamp(target.rows[0].a)+' – '+stamp(target.rows.at(-1).b):''))
+ }
+ $('mineList').querySelectorAll('button').forEach(b=>b.onclick=()=>load(items[+b.dataset.localTopic]))
+ $('allParts').onclick=()=>load(null)
+ $('customRange').onclick=()=>{
+  const i=+$('lStart').value-1,j=+$('lEnd').value
+  if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<=i||j>rows.length)return tip('请检查起止句的编号。')
+  load({i,j})
+ }
+}
+function bind(){
+ $('voiceOpen').onclick=soundPicker
+ $('guide').onclick=guide;$('setup').onclick=()=>settings();$('load').onclick=()=>importDialog()
+ $('native').onclick=()=>nativeDialog();$('save').onclick=saveDialog;$('slice').onclick=sliceDialog
+ $('edit').onclick=()=>edit(idx);$('fav').onclick=favorite
+ $('speed').onclick=()=>choices(true);$('repeat').onclick=()=>choices(false)
+ $('offline').onclick=()=>download(new Blob(['<!doctype html>\n',builtInFile()],{type:'text/html;charset=utf-8'}),'Echo-TNT-Original.html')
+ $('only').onclick=()=>{
+  only=!only
+  if(only&&!cur().fav){const i=nextIndex(1,true);if(i>=0)return reset(i,0,1,playing)}
+  renderList()
+ }
+ $('eyes').onclick=()=>{
+  cfg.screen={both:'en',en:'hide',hide:'both'}[cfg.screen];persist();render()
+  tip({both:'显示双语字幕',en:'仅显示英文',hide:'盲听模式'}[cfg.screen],1300)
+ }
+ $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('play').onclick=toggle
+ $('list').onclick=e=>{
+  const row=e.target.closest('[data-index]')
+  if(!row)return
+  let i=+row.dataset.index
+  if(e.target.closest('.dots'))edit(i)
+  else reset(i,0,1,true)
+ }
+ $('phases').onclick=e=>{const b=e.target.closest('[data-step]');if(b)reset(idx,+b.dataset.step,round,true)}
+ $('wave').onpointerdown=e=>{const r=$('wave').getBoundingClientRect();seek((e.clientX-r.left)/r.width)}
+ $('wave').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.stopPropagation();e.preventDefault();seek(elapsed()/step().time+(e.key==='ArrowLeft'?-.05:.05))}}
+ all('[data-mode]').forEach(b=>b.onclick=()=>changeMode(b.dataset.mode))
+ document.addEventListener('keydown',e=>{
+  if($('dialog').open||e.altKey||e.metaKey||e.ctrlKey||e.repeat||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return
+  if(e.code==='Space'){
+   const keyTarget=e.composedPath?.()[0]||e.target
+   if(keyTarget.tagName==='BUTTON'&&keyTarget.id!=='play'&&keyTarget.matches(':focus-visible'))return
+   e.preventDefault();toggle()
+  }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}
+  else if(e.code==='KeyR'){e.preventDefault();reset(idx,0,1,true)}
+ })
+ let dragTimer
+ window.addEventListener('dragover',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return
+  e.preventDefault();$('drop').hidden=false;clearTimeout(dragTimer);dragTimer=setTimeout(()=>$('drop').hidden=true,350)
+ })
+ window.addEventListener('drop',e=>{
+  if(!e.dataTransfer?.files.length)return
+  e.preventDefault();$('drop').hidden=true
+  const files=[...e.dataTransfer.files]
+  if(files.length===1&&isText(files[0]))nativeDialog('',files[0]);else importDialog(files)
+ })
+ window.addEventListener('pagehide',()=>{kill();stopPreview();if(job)abortJob()})
+ if(window.ResizeObserver){
+  const watcher=new ResizeObserver(()=>{landscape();drawWave()});watcher.observe($('cover'));watcher.observe($('wave'))
+ }else window.addEventListener('resize',()=>{landscape();drawWave()})
+}
+bind();observeVoices();bootNews();landscape()
+
+
+})()</script></body></html>
