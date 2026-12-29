@@ -264,7 +264,13 @@ function demo(){
  return {title:'Morning by the Lake',demo:true,tracks:[],rows:sample.map(([en,zh,t])=>{let a=pos;pos=fixed(pos+t);return {en,zh,a,b:pos}}),cut:{...cutDefaults},stride:1}
 }
 let audio,model=demo(),cfg=JSON.parse(JSON.stringify(defaults)),idx=0,phase=0,round=1,mode='TNT',only=false,offset=0,playing=false,ended=false,token=0,source=null,timer=0,handle=0,spoken=null,begin=0,base=0,voiceTimer=0,noticeId=0,peakCache=null,preview=null,job=null
-const cur=()=>model.rows[idx], plan=()=>stagePlan(cur(),mode,cfg,round), step=()=>plan()[phase]
+let activeZhDuration=0
+const cur=()=>model.rows[idx], plan=()=>{
+ const stages=stagePlan(cur(),mode,cfg,round)
+ const n=stages.find(x=>x.id==='N'&&!x.clip)
+ if(n&&activeZhDuration)n.time=activeZhDuration
+ return stages
+}, step=()=>plan()[phase]
 const rounds=()=>cfg.rounds[mode]===0?Infinity:cfg.rounds[mode]+(mode==='TNET'&&cfg.warm?3:0)
 function validCfg(x){
  const c=JSON.parse(JSON.stringify(defaults))
@@ -284,11 +290,88 @@ function tip(msg,ms=3400){
  noticeId=setTimeout(()=>$('notice').hidden=true,ms)
 }
 function initAudio(){
- if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)()
- if(audio.state==='suspended')audio.resume().catch(()=>{})
+ if(!audio||audio.state==='closed')audio=new (window.AudioContext||window.webkitAudioContext)()
+ if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{})
  return audio
 }
 // A voice preference never gives an imported exercise permission to use web speech services.
+// Match only shipped translations. Never request a URL built from user text.
+const packTimes={"yaoyao":[[0,3.30912,5.85431,12.41631,16.93887,19.97444,23.85081,27.20887,33.30156,38.314,43.89388,51.06131,55.00269,58.77687,63.91744,67.95381],[0,6.50975,11.47256,16.59194,20.4305,25.5855,30.82269,34.45056,40.62381,45.70519,49.16325,55.951],[0,6.77363,12.70356,16.82037,19.77781,23.93281,30.14213,33.71706,39.68838,45.16975,48.72256,53.48706,58.12794,63.48712,70.7405],[0,2.82881,5.17513,7.80762,10.09531,12.52044,14.82094,17.497,19.54206]],"kangkang":[[0,3.19787,5.62881,12.33163,16.90138,19.8085,23.54581,26.75844,32.82806,37.76212,43.61462,50.74038,54.78519,58.50075,63.7305,67.70644],[0,6.44656,11.43238,16.66712,20.56775,25.68269,30.76644,34.42731,40.51313,45.545,48.88706,55.66325],[0,6.79106,12.85163,16.90469,19.928,24.10687,30.34838,33.78919,39.82113,45.1535,48.66281,53.55444,58.26956,63.64437,70.94519],[0,2.67713,4.82075,7.47531,9.78525,12.07781,14.27469,16.86994,18.85663]]}
+const packVoices=[{pack:'yaoyao',name:'瑶瑶 · 女声'},{pack:'kangkang',name:'康康 · 男声'}].map(v=>({...v,voiceURI:'echo-zh:'+v.pack,localService:true,lang:'zh-CN'}))
+const systemZh={system:true,voiceURI:'echo-zh:system',name:'系统普通话',lang:'zh-CN',localService:false}
+const packBank=new Map()
+function packPosition(raw){
+ if(location.protocol==='file:')return null
+ const line=speakText(raw)
+ if(!line)return null
+ const books=[lessonCuts.map(row=>row[3]),reviewedHints[1],reviewedHints[2],sample.map(row=>row[1])]
+ for(let book=0;book<books.length;book++){
+  const lineNo=books[book].findIndex(t=>speakText(t)===line)
+  if(lineNo>=0)return {book,lineNo}
+ }
+ return null
+}
+function packClip(v,raw){
+ if(!v?.pack)return null
+ const pos=packPosition(raw)
+ if(!pos)return null
+ const {book,lineNo}=pos,marks=packTimes[v.pack][book]
+ return {url:'./zh-v1/'+v.pack+'-'+book+'.mp3',a:marks[lineNo],b:marks[lineNo+1]}
+}
+function packBuffer(ctx,clip){
+ const url=clip.url
+ if(!packBank.has(url)){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14000)
+  const task=fetch(url,{signal:ctrl.signal,credentials:'omit'}).then(res=>{
+   if(!res.ok)throw Error('audio')
+   return res.arrayBuffer()
+  }).then(bytes=>new Promise((resolve,reject)=>ctx.decodeAudioData(bytes,resolve,reject)))
+    .catch(e=>{packBank.delete(url);throw e}).finally(()=>clearTimeout(timer))
+  packBank.set(url,task)
+  if(packBank.size>3)packBank.delete(packBank.keys().next().value)
+ }
+ return packBank.get(url)
+}
+function packPlay(ctx,buf,clip,rate,skip,done){
+ const node=ctx.createBufferSource()
+ node.buffer=buf;node.playbackRate.value=rate
+ const start=clip.a+Math.min(Math.max(0,skip*rate),clip.b-clip.a-.01)
+ node.connect(ctx.destination);node.onended=done
+ node.start(0,start,clip.b-start)
+ return node
+}
+function previewPack(v,quote,rate){
+ const request=previewSpeech={pack:true},clip=packClip(v,quote)
+ const finish=msg=>{if(previewSpeech===request){stopTest();byId('vStatus',msg)}}
+ $('testMark').innerHTML=icon('pause');byId('testLabel','停止试听')
+ byId('vStatus','正在加载内置声音…')
+ const ctx=initAudio()
+ packBuffer(ctx,clip).then(buf=>{
+  if(previewSpeech!==request)return
+  if(ctx.state==='suspended')throw Error('audio suspended')
+  byId('vStatus','正在试听 '+v.name+' · '+rate.toFixed(2)+'×')
+  request.node=packPlay(ctx,buf,clip,rate,0,()=>finish('试听结束，点击“应用声音”保存选择。'))
+ }).catch(()=>finish('未能加载内置声音，请检查网络后再点试听。'))
+}
+function nativeLocal(list=chineseVoices()){
+ return list.find(v=>!v.pack&&!v.system&&!remote(v)&&!/^zh[-_](HK|MO)/i.test(v.lang))
+}
+function packPhase(clip,id,done,fallback){
+ const ctx=initAudio()
+ speechPending=true;spokenHint='内置中文'
+ packBuffer(ctx,clip).then(buf=>{
+  if(id!==token||!playing)return
+  if(ctx.state==='suspended')throw Error('audio suspended')
+  begin=ctx.currentTime;speechPending=false
+  activeZhDuration=(clip.b-clip.a)/cfg.zhRate
+  source=packPlay(ctx,buf,clip,cfg.zhRate,base,done)
+  renderPhase()
+ }).catch(()=>{
+  if(id!==token||!playing)return
+  speechPending=false;fallback()
+ })
+}
+
 let approvedVoice='',previewSpeech=null,previewTimeout=0,waitTimer=0,retrySpeech=0,speechPending=false,spokenHint='',voiceSheet=null
 try{approvedVoice=localStorage.getItem('echo:allowedVoice:2')||''}catch{}
 const voices=()=>{try{return Array.from(window.speechSynthesis.getVoices())}catch{return []}}
@@ -300,6 +383,7 @@ function mainland(v){return /^((zh|cmn)[-_](hans[-_])?cn|zh[-_]hans)([-_]|$)/i.t
 function enhanced(v){return /natural|neural|premium|enhanced|wavenet|自然|神经|增强|高品质/i.test(v.name)}
 function voiceId(v){return JSON.stringify([String(v.voiceURI||''),v.lang,v.name,remote(v)?1:0])}
 function named(v){
+ if(v?.pack||v?.system)return v.name
  const name=v?.name||''
  const match=[[/Xiaoxiao|晓晓/i,'晓晓'],[/Yunxi|云希/i,'云希'],[/Xiaoyi|晓伊/i,'晓伊'],[/Yunyang|云扬/i,'云扬'],[/Yunjian|云健/i,'云健'],[/Yunxia|云夏/i,'云夏'],[/Huihui|慧慧/i,'慧慧'],[/Yaoyao|瑶瑶/i,'瑶瑶'],[/Kangkang|康康/i,'康康'],[/Ting[- ]?Ting|婷婷/i,'婷婷'],[/Meijia|美佳/i,'美佳']].find(([re])=>re.test(name))
  return match?match[1]:name.replace(/^Microsoft\s+/i,'').replace(/\s+(Online|Desktop)(\s.*)?$/i,'').replace(/ - Chinese.*/i,'').trim()||name
@@ -311,9 +395,14 @@ function voiceScore(v){
 function chineseVoices(){
  const map=new Map()
  voices().filter(chinese).forEach(v=>map.set(voiceId(v),v))
- return [...map.values()].sort((a,b)=>voiceScore(b)-voiceScore(a)||a.name.localeCompare(b.name,'zh-CN'))
+ const list=[...map.values()].sort((a,b)=>voiceScore(b)-voiceScore(a)||a.name.localeCompare(b.name,'zh-CN'))
+ if(packPosition(cur()?.zh))list.push(...packVoices)
+ if(window.speechSynthesis&&window.SpeechSynthesisUtterance)list.push(systemZh)
+ return list
 }
-function bestLocal(list=chineseVoices()){return list.find(v=>!remote(v)&&!/^zh[-_](HK|MO)/i.test(v.lang))}
+function bestLocal(list=chineseVoices()){return nativeLocal(list)||list.find(v=>v.pack)}
+
+
 function chooseById(list,key){
  if(!key)return bestLocal(list)
  return list.find(v=>voiceId(v)===key)||list.find(v=>!remote(v)&&v.voiceURI===key)
@@ -325,6 +414,8 @@ function pickVoice(isN){
  return bestLocal(list)
 }
 function shortVoice(v){
+ if(v?.pack)return v.name+' · 内置'
+ if(v?.system)return v.name+' · 兼容模式'
  if(!v)return '本机普通话'
  return named(v)+(enhanced(v)?' · 自然':'')+(remote(v)?' · 在线':' · 本机')
 }
@@ -346,7 +437,8 @@ function speakText(raw){
 }
 function utterance(body,voice,rate,isN){
  const u=new SpeechSynthesisUtterance(isN?speakText(body):body)
- u.voice=voice;u.lang=voice.lang;u.rate=rate
+ if(!voice.system)u.voice=voice
+ u.lang=voice.lang;u.rate=rate
  return u
 }
 function stopTest(){
@@ -354,14 +446,19 @@ function stopTest(){
  clearTimeout(previewTimeout)
  if(active){
   active.onstart=active.onend=active.onerror=null
-  try{speechSynthesis.cancel()}catch{}
+   if(active.pack){if(active.node){active.node.onended=null;try{active.node.stop();active.node.disconnect()}catch{}}}
+   else try{speechSynthesis.cancel()}catch{}
  }
  if($('testLabel'))byId('testLabel','试听这句')
  if($('testMark'))$('testMark').innerHTML=icon('play')
 }
 function soundPicker(){
- const s=cur(),quote=s.zh?.trim()||'今天早上，湖面很平静。你听到那声鸟叫了吗？'
+ const s=cur(),quote=s.zh?.trim()||'今天早上，湖面很平静。'
  let key=cfg.voice,rate=cfg.zhRate,seen='',chosen=null
+ const initialList=chineseVoices()
+ if(!chooseById(initialList,key))key=''
+ if(!key&&!bestLocal(initialList)&&initialList.includes(systemZh))key=voiceId(systemZh)
+
  dialog('中文声音',
   '<div class="voiceQuote"><small>'+(s.zh?'当前片段 · '+pad(idx+1):'试听例句')+'</small><p id="quoteText">'+esc(quote)+'</p></div>'+
   (s.n?'<p class="hint">这句已配有中文录音，播放时会优先使用录音。这里的声音只用于文字朗读。</p>':'')+
@@ -385,37 +482,54 @@ function soundPicker(){
   const list=chineseVoices()
   chosen=chooseById(list,key)
   const web=remote(chosen)
-  const anyNatural=list.some(v=>enhanced(v)&&mainland(v))
+   const hasPack=list.some(v=>v.pack),hasNative=list.some(v=>!v.pack&&!v.system)
   sel.value=key
   for(const btn of container.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.key===key))
-  $('useVoice').disabled=!chosen&&!!key
+   $('useVoice').disabled=!chosen
   $('testVoice').disabled=!chosen
-  const detail=chosen?(chosen.name+' · '+chosen.lang):''
-  const tipText=chosen?(web?'试听或应用后，朗读时会把中文文本发给浏览器的语音服务。原音频留在本机。':'本机合成，中文文本留在设备上。'):
-   (key?'上次选择的声音暂时不可用，请重新选择。':'暂时没有可用的本机普通话声音。')
-  byId('soundTip',tipText)
-  $('soundTip').classList.toggle('remoteNote',web)
-  byId('vDetails',detail+(anyNatural?'':(detail?'。':'')+'未发现普通话自然语音。可下载播放器后用 Microsoft Edge 打开，再点“刷新列表”。'))
+   const detail=chosen?.pack?'内置配音只匹配原译文。修改后请用系统声音或配对中文录音。':
+    chosen?.system?'如果没有声音，请用 Safari 或 Chrome 打开，检查手机是否已安装普通话语音包。':
+    chosen?chosen.name+' · '+chosen.lang:'可导入中英交替的录音，或切换到内置新闻试听。'
+   const tipText=chosen?.pack?'首次播放下载本篇配音，无需手机语音包。':
+    chosen?.system?'按中文请求系统朗读。试听或应用后，系统可能联网处理朗读文字。':
+    chosen?(web?'试听或应用后，浏览器会把朗读文字发给语音服务，原音频保留在本机。':'本机合成，中文文本留在设备上。'):
+    key?'上次选择的声音暂不可用，请重新选择。':
+    hasPack?'请选内置女声或男声。':hasNative?'请选择列表中的声音。':'此浏览器未提供中文朗读。请换用系统浏览器或安装中文语音包。'
+   byId('soundTip',tipText)
+   $('soundTip').classList.toggle('remoteNote',web)
+   byId('vDetails',detail)
+
+
+
+
+
   byId('vStatus','')
  }
  function selectKey(k){stopTest();key=k;update()}
  function refresh(force=false){
   if(voiceSheet!==view||!$('dialog').open||!$('chooseVoice'))return
   const list=chineseVoices(),stamp=list.map(voiceId).join('/')
-  if(!force&&stamp===seen)return
+  if(!force&&(stamp===seen||previewSpeech))return
   seen=stamp
   const prev=chooseById(list,key);if(prev&&key)key=voiceId(prev)
   const local=bestLocal(list)
-  const locals=list.filter(v=>!remote(v)),nets=list.filter(remote)
-  const group=(title,arr)=>arr.length?'<optgroup label="'+title+'">'+arr.map(v=>'<option value="'+esc(voiceId(v))+'">'+esc(shortVoice(v)+' · '+v.lang)+'</option>').join('')+'</optgroup>':''
-  sel.innerHTML='<option value="">自动 · '+esc(local?named(local)+'（本机）':'本机普通话')+'</option>'+
-   (key&&!prev?'<option value="'+esc(key)+'">原声音暂不可用</option>':'')+
-   group('本机语音',locals)+group('在线语音 · 联网合成中文',nets)
-  const picks=list.filter(v=>mainland(v)&&enhanced(v)).slice(0,2)
-  if(!picks.length&&nets.length)picks.push(nets.find(mainland)||nets[0])
-  if(!picks.length&&locals.length>1)picks.push(locals[1])
-  const options=[['','本机自动'],...picks.map(v=>[voiceId(v),named(v)+(remote(v)?' · 在线':' · 本机')])]
-  container.hidden=picks.length===0
+   const packs=list.filter(v=>v.pack),locals=list.filter(v=>!v.pack&&!remote(v)),nets=list.filter(v=>!v.system&&remote(v))
+   const group=(title,arr)=>arr.length?'<optgroup label="'+title+'">'+arr.map(v=>'<option value="'+esc(voiceId(v))+'">'+esc(shortVoice(v)+' · '+v.lang)+'</option>').join('')+'</optgroup>':''
+   sel.innerHTML=(local?'<option value="">自动 · '+esc(shortVoice(local))+'</option>':!key?'<option value="" disabled>请选择声音</option>':'')+
+    (key&&!prev?'<option value="'+esc(key)+'">原声音暂不可用</option>':'')+
+    group('内置普通话',packs)+group('本机语音',locals)+group('系统兼容模式',list.filter(v=>v.system))+group('在线语音 · 联网合成中文',nets)
+   const picks=packs.length?packs:[...locals,...nets,...list.filter(v=>v.system)].slice(0,2)
+   const options=[...(local?[['','自动']]:[]),...picks.map(v=>[voiceId(v),v.pack||v.system?v.name:named(v)+(remote(v)?' · 在线':'')])]
+   container.hidden=options.length===0
+
+
+
+
+
+
+
+
+
   container.innerHTML=options.map(([k,label])=>'<button data-key="'+esc(k)+'" title="'+esc(label)+'"><span>'+esc(label)+'</span></button>').join('')
   for(const b of container.querySelectorAll('button'))b.onclick=()=>selectKey(b.dataset.key)
   update()
@@ -423,12 +537,13 @@ function soundPicker(){
  sel.onchange=()=>selectKey(sel.value)
  $('zhRate').oninput=()=>{stopTest();byId('vStatus','');rate=Number($('zhRate').value);showRate()}
  $('normalZh').onclick=()=>{stopTest();rate=1;showRate();byId('vStatus','')}
- $('reloadVoices').onclick=()=>{stopTest();refresh(true);byId('vStatus','检测到 '+chineseVoices().length+' 个中文声音。')}
+ $('reloadVoices').onclick=()=>{stopTest();refresh(true);const list=chineseVoices();byId('vStatus','内置配音 '+list.filter(v=>v.pack).length+' 个，浏览器音色 '+list.filter(v=>!v.pack&&!v.system).length+' 个。')}
  $('testVoice').onclick=()=>{
   if(previewSpeech){stopTest();byId('vStatus','已停止试听');return}
   const v=chooseById(chineseVoices(),key)
   if(!v||remote(v)&&voiceId(v)!==key){refresh(true);return}
   try{
+   if(v.pack){previewPack(v,quote,rate);return}
    const u=previewSpeech=utterance(quote,v,rate,true)
    const finish=(message)=>{if(u!==previewSpeech)return;stopTest();if(voiceSheet===view)byId('vStatus',message)}
    $('testMark').innerHTML=icon('pause');byId('testLabel','停止试听')
@@ -438,7 +553,7 @@ function soundPicker(){
    u.onerror=()=>finish(remote(v)?'在线语音暂不可用，请检查网络或切换本机声音。':'该声音暂时不可用，请换一个声音。')
    previewTimeout=setTimeout(()=>finish('等待语音超时，请换一个声音再试。'),Math.max(13000,quote.length*600/rate+5500))
    speechSynthesis.speak(u)
-  }catch{stopTest();byId('vStatus','当前环境不支持语音试听，请用桌面浏览器打开。')}
+  }catch{stopTest();byId('vStatus','当前浏览器无法试听，请切换声音或使用系统浏览器。')}
  }
  $('useVoice').onclick=()=>{
   const selected=chooseById(chineseVoices(),key)
@@ -451,6 +566,7 @@ function soundPicker(){
   tip('中文朗读已设置为 '+(selected?named(selected):'本机自动')+' · '+rate.toFixed(2)+'×')
  }
  showRate();refresh(true)
+ for(const delay of [250,1000,2500,5000])setTimeout(()=>refresh(),delay)
 }
 function refreshVoices(){if(voiceSheet)voiceSheet.refresh();updateVoiceStatus()}
 function observeVoices(){
@@ -458,7 +574,9 @@ function observeVoices(){
  if(synth?.addEventListener)synth.addEventListener('voiceschanged',refreshVoices)
  else if(synth)synth.onvoiceschanged=refreshVoices
  refreshVoices()
- setTimeout(refreshVoices,900)
+ for(const delay of [300,900,2500])setTimeout(refreshVoices,delay)
+ window.addEventListener('pageshow',refreshVoices)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVoices()})
 }
 function msNow(){return performance.now()/1000}
 function elapsed(){
@@ -467,14 +585,14 @@ function elapsed(){
  return Math.min(step().time,base+Math.max(0,(source?audio.currentTime:msNow())-begin))
 }
 function kill(){
- playing=false;token++;speechPending=false;spokenHint='';clearTimeout(waitTimer);clearTimeout(retrySpeech)
+ playing=false;token++;activeZhDuration=0;speechPending=false;spokenHint='';clearTimeout(waitTimer);clearTimeout(retrySpeech)
  clearTimeout(timer);clearTimeout(voiceTimer);cancelAnimationFrame(handle)
  if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
  if(spoken){spoken.onend=spoken.onerror=spoken.onstart=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
 }
 function halt(){
  if(!playing)return
- offset=spoken?0:elapsed();kill();renderPhase()
+ offset=(spoken||activeZhDuration)?0:elapsed();kill();renderPhase()
 }
 function reset(i=idx,p=0,r=1,resume=false){
  kill();idx=i;phase=p;round=r;offset=0;ended=false
@@ -537,12 +655,15 @@ function run(){
    if(!source){timer=setTimeout(done,0)}else source.onended=done
   }else{
    const isN=p.id==='N',word=isN?cur().zh:cur().en
-   offset=0;base=0
+   const firstVoice=isN?pickVoice(true):null
+   const recording=packClip(firstVoice,word)
+   if(!recording){offset=0;base=0}
    const startDeadline=msNow()+1.8
    function prepare(){
     if(id!==token||!playing)return
     const selected=isN&&cfg.voice?chooseById(chineseVoices(),cfg.voice):null
     const v=pickVoice(isN)
+    if(v?.pack){usePack(v);return}
     if((!v||(isN&&cfg.voice&&!selected))&&window.speechSynthesis&&msNow()<startDeadline){
      speechPending=true;waitTimer=setTimeout(prepare,130);return
     }
@@ -550,15 +671,26 @@ function run(){
     if(isN&&cfg.voice&&!selected)tip('所选声音暂不可用，改用本机普通话。')
     say(v)
    }
-   function say(v){
+   function usePack(v){
+    packPhase(packClip(v,word),id,done,()=>{
+     const native=nativeLocal()
+     if(native){base=offset=0;tip('内置配音加载失败，改用本机朗读。');say(native,false)}
+     else failed(true)
+    })
+   }
+   function say(v,allowPack=true){
     if(id!==token||!playing)return
     let u,started=false
     const backup=()=>{
      if(id!==token||!playing||u&&spoken!==u)return
      clearTimeout(voiceTimer);speechPending=false
      if(u){u.onstart=u.onend=u.onerror=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
+     if(allowPack&&isN&&!started&&packPosition(word)){
+      tip('系统语音未启动，改用内置女声。');usePack(packVoices[0]);return
+     }
      if(remote(v)&&!started){
-      const fallback=isN?bestLocal():localEnglish()
+      const fallback=isN?nativeLocal():localEnglish()
+
       if(fallback){
        tip('在线朗读暂时不可用，这句改用本机声音。')
        speechPending=true;retrySpeech=setTimeout(()=>say(fallback),40);return
@@ -581,7 +713,8 @@ function run(){
      speechSynthesis.speak(u)
     }catch{backup()}
    }
-   prepare()
+   if(recording)usePack(firstVoice)
+   else prepare()
   }
   if(playing){renderPhase();tick()}
  }catch(e){kill();renderPhase();tip('无法播放这一段。请换用桌面版 Chrome 或重新导入音频。',5500)}
@@ -938,7 +1071,7 @@ function guide(){
  '<h3>TNT　双语聆听</h3><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
  '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。此模式不录音。</p>'+
- '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。默认只用本机语音。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
+ '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。三篇预设新闻的原译文可选瑶瑶（女声）和康康（男声）。首次使用需联网加载配音。自定义译文可试用系统普通话，系统可能联网处理文字。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
  '<p>自动切分依据音量和停顿。若一句被拆成两段，请调大句间停顿，或点击铅笔合并。遇到连读、音乐或嘈杂录音，建议用带时间轴的字幕。</p>'+
  '<p>点击步骤可以从该处开始，点击原声波形可以定位。示例用浏览器语音朗读，时长和声形为示意。导入后显示实际音频波形。</p>'+
  '<p class="hint">依据 H. Reeve《Echo: Rebuilding the Natural Reflex of Language》第 12–14 章，PDF 第 123–125、128、134–136、146、148 页。分句参数、TMTT 句尾间隔和控制项是播放器的实现选择。</p>'+

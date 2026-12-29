@@ -12,6 +12,23 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const req = event.request;
+  const url = new URL(req.url);
+  if (req.method === 'GET' && !req.headers.has('range') &&
+      url.origin === self.location.origin && !url.search &&
+      url.pathname.startsWith(new URL('zh-v1/', home).pathname) &&
+      /\/(yaoyao|kangkang)-[0-3]\.mp3$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open('echo-tnt-zh-v1');
+      const saved = await cache.match(req);
+      if (saved) return saved;
+      const res = await fetch(req);
+      if (res.status === 200 && !res.redirected && res.headers.get('content-type')?.startsWith('audio/')) {
+        try { await cache.put(req, res.clone()); } catch {}
+      }
+      return res;
+    })());
+    return;
+  }
   if (req.method !== 'GET' || req.mode !== 'navigate' || (req.url !== home && req.url !== index)) return;
   const fresh = fetch(req).then(response => {
     if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('text/html')) {
