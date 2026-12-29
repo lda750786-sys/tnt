@@ -301,6 +301,13 @@ const xncVoice={pack:'xnc',name:'许南川 · 男声',voiceURI:'echo-zh:xnc-v1',
 const packVoices=[{pack:'yaoyao',name:'瑶瑶 · 女声'},{pack:'kangkang',name:'康康 · 男声'},{pack:'kangkang',brisk:true,name:'康康 · 轻快'}].map(v=>({...v,voiceURI:'echo-zh:'+v.pack+(v.brisk?':brisk':''),localService:true,lang:'zh-CN'}))
 const systemZh={system:true,voiceURI:'echo-zh:system',name:'系统普通话',lang:'zh-CN',localService:false}
 const packBank=new Map()
+function dailyVoice(raw){
+ const s=model?.edition
+ if(!s?.xnc||location.protocol==='file:'||!/^20\d\d-\d\d-\d\d$/.test(s.date))return null
+ const line=s.rows[idx]
+ if(!line?.zh||line.en!==cur()?.en||speakText(line.zh)!==speakText(raw))return null
+ return {a:0,b:null,url:'./daily/'+s.date+'/'+pad(idx+1)+'.mp3'}
+}
 function packPosition(raw){
  if(location.protocol==='file:')return null
  const line=speakText(raw)
@@ -314,6 +321,7 @@ function packPosition(raw){
 }
 function packClip(v,raw){
  if(!v?.pack)return null
+ if(v===xncVoice){const d=dailyVoice(raw);if(d)return d}
  const pos=packPosition(raw)
  if(!pos)return null
  const {book,lineNo}=pos
@@ -479,7 +487,7 @@ function chineseVoices(){
  voices().filter(chinese).forEach(v=>map.set(voiceId(v),v))
  const list=[...map.values()].sort((a,b)=>voiceScore(b)-voiceScore(a)||a.name.localeCompare(b.name,'zh-CN'))
  const pos=packPosition(cur()?.zh)
- if(pos?.book<3)list.unshift(xncVoice)
+ if(pos?.book<3||dailyVoice(cur()?.zh))list.unshift(xncVoice)
  if(pos)list.push(...packVoices)
  if(window.speechSynthesis&&window.SpeechSynthesisUtterance)list.push(systemZh)
  return list
@@ -615,7 +623,7 @@ function soundPicker(){
   for(const btn of container.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.key===key||(!key&&chosen?.pack&&btn.dataset.key===voiceId(chosen))))
    $('useVoice').disabled=!chosen
   $('testVoice').disabled=!chosen
-   const detail=chosen===xncVoice?'许南川 · AI 生成配音，仅用于三篇新闻的原译文。':chosen?.pack?'内置配音只匹配原译文。修改后请用系统声音或配对中文录音。':
+   const detail=chosen===xncVoice?'许南川 · AI 生成配音，适用于标有许南川的新闻原译文。':chosen?.pack?'内置配音只匹配原译文。修改后请用系统声音或配对中文录音。':
     chosen?.system?'如果没有声音，请用 Safari 或 Chrome 打开，检查手机是否已安装普通话语音包。':
     chosen?chosen.name+' · '+chosen.lang:'可导入中英交替的录音，或切换到内置新闻试听。'
    const tipText=chosen===xncVoice?'按句加载，手机无需安装中文语音包。':chosen?.brisk?'沿用康康的声音，缩短句中长停顿，句尾稍放慢。调节语速时保持音高。':chosen?.pack?'首次播放下载本篇配音，无需手机语音包。':
@@ -804,7 +812,7 @@ function run(){
    }
    function usePack(v){
     packPhase(packClip(v,word),id,done,()=>{
-     if(v===xncVoice){
+     if(v===xncVoice&&packPosition(word)){
       base=offset=0;tip('许南川加载失败，这句改用康康。');usePack(packVoices.find(p=>p.brisk));return
      }
      const native=nativeLocal()
@@ -1757,7 +1765,7 @@ function saveStory(){
  tip(yes?'已将进度、收藏和中文提示保存在本机。':'本机存储不可用，进度未保存。')
 }
 function openStory(story){
- const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:typeof saved?.zh?.[i]==='string'?saved.zh[i]:r.zh}))
+ const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:typeof saved?.zh?.[i]==='string'&&(!story.xnc||saved.zh[i].trim())?saved.zh[i]:r.zh}))
  const m={title:story.title,demo:true,rows,tracks:[],stride:1,edition:story,cut:{...cutDefaults}}
  useModel(m,['TNT','TNET','TMTT'].includes(saved?.mode)?saved.mode:'TNT',Number.isInteger(saved?.idx)?saved.idx:0)
 }
@@ -1851,7 +1859,7 @@ function showTopics(){
  byId('refreshReport',checking?'正在检查更新…':report)
  $('refreshNews').disabled=checking
  $('newsList').innerHTML=bookshelf.map((s,i)=>
-  '<button type="button" class="headItem" data-book="'+i+'" aria-pressed="'+(model.edition?.date===s.date)+'"><span class="itemBody"><b>'+esc(s.title)+'</b><small>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+' · '+(s.rows[0].zh?'中文提示':'英文字幕')+'</small></span><span class="headTime">'+stamp(s.b-s.a)+'<small>'+s.rows.length+' 段</small></span></button>'
+  '<button type="button" class="headItem" data-book="'+i+'" aria-pressed="'+(model.edition?.date===s.date)+'"><span class="itemBody"><b>'+esc(s.title)+'</b><small>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+' · '+(s.xnc||seedNames.includes(s.stem)&&s.rows[0].zh?'许南川 · AI 配音':s.rows[0].zh?'中文提示':'英文字幕')+'</small></span><span class="headTime">'+stamp(s.b-s.a)+'<small>'+s.rows.length+' 段</small></span></button>'
  ).join('')
  for(const b of $('newsList').querySelectorAll('button'))b.onclick=()=>{
   const story=bookshelf[+b.dataset.book]
@@ -1861,7 +1869,7 @@ function showTopics(){
 }
 function openNews(){
  dialog('CNN 10 新闻原声','<div class="nActions"><span id="refreshReport"></span><button id="refreshNews" class="alt">检查更新</button></div>'+
-  '<div id="newsList" class="nList"></div><p class="hint">打开时自动检查新一期，每条约 1–2 分钟。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。新一期可先用 TMTT 练习，再按需添加中文。</p>'+
+  '<div id="newsList" class="nList"></div><p class="hint">打开时自动检查新一期，每条约 1–2 分钟。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。中文配音发布后选择「自动」或「许南川」即可听。待配音时可先用 TMTT 练习。</p>'+
   '<p class="nCredit">'+storyLink(model.edition||bookshelf[0])+'</p>')
  $('refreshNews').onclick=()=>{loadSeed();refreshNews(false)}
  showTopics()
@@ -1872,17 +1880,52 @@ async function fetchStory(ep){
  if(!raw.trimStart().startsWith('WEBVTT'))return null
  return storyFrom(ep,captions(raw))
 }
+async function readDaily(){
+ if(location.protocol!=='https:')return {}
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),6500)
+ try{
+  const res=await fetch('./daily/index.json',{cache:'no-cache',redirect:'error',credentials:'omit',signal:c.signal})
+  if(!res.ok)return {}
+  const body=await res.text()
+  return body.length<2000000?JSON.parse(body)||{}:{}
+ }catch{return {}}finally{clearTimeout(timer)}
+}
+async function matchDaily(story,entry){
+ if(!entry||entry.stem!==story.stem||!Array.isArray(entry.zh)||entry.zh.length!==story.rows.length||
+    !entry.zh.every(x=>typeof x==='string'&&x.trim()&&x.length<=140)||typeof entry.title!=='string'||entry.title.length>60)return false
+ const src=JSON.stringify([story.stem,story.rows.map(r=>[r.a,r.b,r.en])])
+ const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(src))
+ if(Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')!==entry.signature)return false
+ story.rows.forEach((r,i)=>r.zh=entry.zh[i])
+ story.title=entry.title;story.xnc=true
+ return true
+}
+async function attachDaily(stories,index){
+ for(const s of stories){
+  if(s.xnc||seedNames.includes(s.stem)||!index[s.date])continue
+  if(!await matchDaily(s,index[s.date]).catch(()=>false))continue
+  if(model?.edition?.stem!==s.stem||model.rows.length!==s.rows.length)continue
+  model.edition=s;model.title=s.title
+  model.rows.forEach((r,i)=>{if(!r.zh&&r.en===s.rows[i].en)r.zh=s.rows[i].zh})
+  if(!playing&&!job){
+   if(mode==='TMTT'&&!touched&&!readOwn(storyKey(s))?.mode)mode='TNT'
+   render()
+  }
+ }
+}
 async function refreshNews(auto){
  if(checking)return
  checking=true;refreshView()
  try{
   const day=new Date(Date.now()+28800000).toISOString().slice(0,10)
+  const daily=readDaily()
   const list=await readRemote(directory)
   const recent=episodeList(list,day)
   if(!recent.length)throw Error('暂无目录')
   const items=recent.filter(ep=>ep.stem!==seedNames[0]&&!bookshelf.some(s=>s.date===ep.date))
   const results=await Promise.allSettled(items.map(fetchStory))
   for(const r of results)if(r.status==='fulfilled'&&r.value)bookshelf.push(r.value)
+  await attachDaily(bookshelf,await daily)
   bookshelf.sort((a,b)=>b.date.localeCompare(a.date))
   bookshelf=bookshelf.slice(0,8)
   if(!bookshelf.some(s=>s.stem===seedNames[0]))bookshelf.push(seedStory())

@@ -15,7 +15,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (req.method === 'GET' && !req.headers.has('range') &&
       url.origin === self.location.origin && !url.search &&
-      (/^zh-v1\/(yaoyao|kangkang)-[0-3]\.mp3$/.test(url.href.slice(home.length)) ||
+      (/^daily\/20\d\d-\d\d-\d\d\/(0[1-9]|[123]\d|40)\.mp3$/.test(url.href.slice(home.length)) ||
+       /^zh-v1\/(yaoyao|kangkang)-[0-3]\.mp3$/.test(url.href.slice(home.length)) ||
        /^zh-xnc-v1\/(01-(0[1-9]|1[0-5])|02-(0[1-9]|1[01])|03-(0[1-9]|1[0-4]))\.mp3$/.test(url.href.slice(home.length))) &&
       url.href.startsWith(home)) {
     event.respondWith((async () => {
