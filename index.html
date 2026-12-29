@@ -319,13 +319,17 @@ function packPosition(raw){
  }
  return null
 }
+function revisedSettlement(pos){
+ return pos?.book===0&&(pos.lineNo===13||pos.lineNo===14)
+}
 function packClip(v,raw){
  if(!v?.pack)return null
  if(v===xncVoice){const d=dailyVoice(raw);if(d)return d}
  const pos=packPosition(raw)
  if(!pos)return null
  const {book,lineNo}=pos
- if(v.pack==='xnc')return book<3?{url:'./zh-xnc-v1/'+pad(book+1)+'-'+pad(lineNo+1)+'.mp3',a:0,b:null}:null
+ if(v.pack==='xnc')return book<3?{url:(revisedSettlement(pos)?'./zh-xnc-v2/':'./zh-xnc-v1/')+pad(book+1)+'-'+pad(lineNo+1)+'.mp3',a:0,b:null}:null
+ if(revisedSettlement(pos))return null
  const marks=packTimes[v.pack][book]
  return {brisk:!!v.brisk,url:'./zh-v1/'+v.pack+'-'+book+'.mp3',a:marks[lineNo],b:marks[lineNo+1]}
 }
@@ -488,7 +492,7 @@ function chineseVoices(){
  const list=[...map.values()].sort((a,b)=>voiceScore(b)-voiceScore(a)||a.name.localeCompare(b.name,'zh-CN'))
  const pos=packPosition(cur()?.zh)
  if(pos?.book<3||dailyVoice(cur()?.zh))list.unshift(xncVoice)
- if(pos)list.push(...packVoices)
+ if(pos&&!revisedSettlement(pos))list.push(...packVoices)
  if(window.speechSynthesis&&window.SpeechSynthesisUtterance)list.push(systemZh)
  return list
 }
@@ -812,7 +816,7 @@ function run(){
    }
    function usePack(v){
     packPhase(packClip(v,word),id,done,()=>{
-     if(v===xncVoice&&packPosition(word)){
+     if(v===xncVoice&&packClip(packVoices[0],word)){
       base=offset=0;tip('许南川加载失败，这句改用康康。');usePack(packVoices.find(p=>p.brisk));return
      }
      const native=nativeLocal()
@@ -827,7 +831,7 @@ function run(){
      if(id!==token||!playing||u&&spoken!==u)return
      clearTimeout(voiceTimer);speechPending=false
      if(u){u.onstart=u.onend=u.onerror=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
-     if(allowPack&&isN&&!started&&packPosition(word)){
+     if(allowPack&&isN&&!started&&packClip(packVoices[0],word)){
       tip('系统语音未启动，改用内置女声。');usePack(packVoices[0]);return
      }
      if(remote(v)&&!started){
@@ -1554,8 +1558,8 @@ const lessonCuts=[
  [76.91,20,4,'委员会称，谷歌未经家长同意，就给不满十三岁的孩子开通了聊天机器人。'],
  [83.64,23,1,'这涉嫌违反美国的儿童网络隐私保护法。'],
  [88.55,25,2,'谷歌同意和解，但没有承认这些指控。'],
- [92.35,27,0,'如果达成，这将是该法实施以来金额最大的和解案。'],
- [97.97,30,0,'此前，TikTok的和解金额是四亿美元。']
+ [92.35,27,0,'如果谷歌与美国联邦贸易委员会达成这项拟议中的十亿美元和解协议，这将是《儿童网络隐私保护法》实施以来金额最高的和解案，'],
+ [97.97,30,0,'这一金额将超过 TikTok 的四亿美元和解金。']
 ]
 function studyRows(cues){
  const part=cues.filter(c=>c.a>=32.29&&c.b<=102.115)
@@ -1784,8 +1788,16 @@ function saveStory(){
  const yes=writeOwn(storyKey(model.edition),info)
  tip(yes?'已将进度、收藏和中文提示保存在本机。':'本机存储不可用，进度未保存。')
 }
+// Refresh only the two previous defaults, preserving user translations and progress.
+const previousSettlementHints=["如果达成，这将是该法实施以来金额最大的和解案。","此前，TikTok的和解金额是四亿美元。"]
+function storyTranslation(story,saved,i,fallback){
+ const value=saved?.zh?.[i]
+ if(typeof value!=='string'||(story.xnc&&!value.trim()))return fallback
+ if(story.stem===seedNames[0]&&value===previousSettlementHints[i-13])return fallback
+ return value
+}
 function openStory(story){
- const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:typeof saved?.zh?.[i]==='string'&&(!story.xnc||saved.zh[i].trim())?saved.zh[i]:r.zh}))
+ const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:storyTranslation(story,saved,i,r.zh)}))
  const m={title:story.title,demo:true,rows,tracks:[],stride:1,edition:story,cut:{...cutDefaults},timed:pinnedSpeech(rows,story)}
  const end=m.timed&&reviewedSpeechCuts[seedNames.indexOf(story.stem)]?.end
  if(end&&Math.abs(end-story.b)<1&&end>rows.at(-1).a+.55){
