@@ -737,6 +737,7 @@ function elapsed(){
  return Math.min(step().time,base+Math.max(0,(source?audio.currentTime:msNow())-begin))
 }
 function kill(){
+ freezeVideo()
  playing=false;token++;activeZhDuration=0;speechPending=false;spokenHint='';clearTimeout(waitTimer);clearTimeout(retrySpeech)
  clearTimeout(timer);clearTimeout(voiceTimer);cancelAnimationFrame(handle)
  if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
@@ -885,6 +886,7 @@ function seek(value){
  const p=step()
  if(p.id!=='MT'&&p.id!=='S'&&(!p.clip||(model.demo&&!model.edition))){tip('系统朗读只能从本句开头播放');return}
  const resume=playing;kill();offset=clamp(value,0,.999)*p.time;ended=false
+ if(!resume&&picture&&p.id==='T')preparePicture(p.clip,offset)
  if(resume)run();else renderPhase()
 }
 function listLabel(s,i){return cfg.screen==='hide'?'片段 '+pad(i+1):s.en||(cfg.screen==='both'&&s.zh)||'片段 '+pad(i+1)}
@@ -924,6 +926,7 @@ function render(){
  renderList();renderPhase()
 }
 function renderPhase(){
+ pictureRender()
  const s=cur(),ps=plan(),p=ps[phase]
  const hide=cfg.screen==='hide', lack=!s.zh&&!s.n
  const label=hide?'盲听练习':s.en||(model.edition?'原声片段 '+pad(idx+1):'片段 '+pad(idx+1))
@@ -982,7 +985,7 @@ function drawWave(){
  byId('note',speechPending?'正在准备声音…':pre?'纯听热身 '+round+' / 3':talk||idle?(p.id==='MT'?'自己说 · ':p.id==='ET'?'同步说 · ':'停顿 · ')+(p.time-now).toFixed(1)+' s':(p.id==='N'?'中文':phase?(model.demo&&!model.edition)?'第二遍英文':'第二遍原声':(model.demo&&!model.edition)?'第一遍英文':'第一遍原声')+((model.demo&&!model.edition)||!p.clip?' · '+(spokenHint||'语音朗读'):''))
  $('wave').setAttribute('aria-valuenow',Math.round(100*pct))
 }
-function tick(){if(!playing)return;drawWave();handle=requestAnimationFrame(tick)}
+function tick(){if(!playing)return;followSpeech();drawWave();handle=requestAnimationFrame(tick)}
 function changeMode(m){
  if(job)abortJob()
  if(m!=='TMTT'&&!cur().n&&!cur().zh){wanted=m;return nativeDialog('练习 '+m+' 需要中文。可以自动生成、粘贴译文或导入中文音轨。')}
@@ -1226,7 +1229,7 @@ function guide(){
  dialog('练习指南',
  '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
  '<h3>两个频道</h3><p>新闻英语练习原声，可在「新闻分类」中筛选文章、编辑分类或删除不想听的新闻。删除只对本浏览器生效，可从「已删除」恢复。日常对话使用设备英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。表达库按来源文章或对话分组，展开一篇可查看和复习其中的语块。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。点「新闻分类」可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
- '<h3>TNT　双语聆听</h3><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
+ '<h3>TNT　双语聆听</h3><p>新闻默认开启同步视频。播放时按句加载当期 MP4 画面，第一遍英文和重听使用同一段，中文和停顿时画面定格。点画面可暂停或继续。想节省流量可在上方关闭视频，视频加载失败仍可听音频。</p><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
  '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。常规播放不录音。点字幕下的「录音对比」可单独录一句，并自动按原声、我的录音的顺序回听。</p>'+
  '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。三篇预设新闻的原译文可选瑶瑶（女声）和康康（男声）。康康的轻快版缩短了长停顿，保留原音高。首次使用需联网加载配音。自定义译文可试用系统普通话，系统可能联网处理文字。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
@@ -1590,7 +1593,8 @@ function episode(stem){
  if(typeof stem!=='string'||!/^(20\d\d-\d\d-\d\d) [^\/\\?#\u0000-\u001f]{1,280}$/u.test(stem))return null
  const date=stem.slice(0,10),id=encodeURIComponent(stem)
  if(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return null
- return {date,stem,url:directory+'cnn10%20'+id,source:directory+id+'.html'}
+ const url=directory+'cnn10%20'+id
+ return {date,stem,url,video:url+'.mp4',source:directory+id+'.html'}
 }
 function episodeList(html,day){
  const dates=new Map()
@@ -1834,11 +1838,17 @@ function ensureSpeech(m,ctx){
 function startSpeech(p,id,done){
  const ctx=initAudio(),m=model
  speechPending=true
- ensureSpeech(m,ctx).then(()=>{
+ if(videoWanted())preparePicture(p.clip,offset)
+ ensureSpeech(m,ctx).then(async()=>{
+  if(id!==token||!playing||model!==m)return
+  if(videoWanted()&&picture){
+   if(Math.abs(picture.target-p.clip.a-offset*cfg.speed)>.025)cuePicture(picture,p.clip.a+offset*cfg.speed)
+   await awaitPicture(picture,id)
+  }
   if(id!==token||!playing||model!==m)return
   speechPending=false;begin=ctx.currentTime
   source=playClip(ctx,p.clip,begin,cfg.speed,offset)
-  if(source)source.onended=done
+  if(source){source.onended=done;pictureStart(id)}
   else done()
  }).catch(()=>{
   if(id!==token||model!==m)return
@@ -2117,7 +2127,7 @@ function showTopics(){
 function openNews(trash=false){
  showRemoved=trash===true;lastRemoval=null
  dialog('新闻分类','<div class="newsActions"><span id="refreshReport"></span><button id="refreshNews" class="alt">检查更新</button><button id="trashToggle" hidden></button></div><div id="removeNotice" role="status" hidden></div>'+
-  '<div id="subjectFilter" class="subjectPills" role="group" aria-label="按主题筛选"></div><span id="filterCount" role="status"></span><div id="newsList" class="nList"></div><p id="newsHelp" class="hint">按标题和字幕自动归类，可编辑分类。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。中文配音发布后选择「自动」或「许南川」即可听。待配音时可先用 TMTT 练习。</p>'+
+  '<div id="subjectFilter" class="subjectPills" role="group" aria-label="按主题筛选"></div><span id="filterCount" role="status"></span><div id="newsList" class="nList"></div><p id="newsHelp" class="hint">按标题和字幕自动归类，可编辑分类。原声来自 CNN 10，音频、视频与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。中文配音发布后选择「自动」或「许南川」即可听。待配音时可先用 TMTT 练习。</p>'+
   '<p id="newsCredit" class="nCredit"></p>')
  $('refreshNews').onclick=()=>{loadSeed();refreshNews(false)}
  showTopics()
@@ -2898,7 +2908,205 @@ function compareDialog(){
  if(m.edition&&!m.tracks[0])try{ensureSpeech(m,initAudio()).then(display).catch(()=>{})}catch{}
 }
 
-initStudio();bind();observeVoices();bootNews();landscape()
+mount.querySelector('style').textContent+="\n.nButtons #pictureToggle{color:#45617b;background:#f1f5fa;gap:5px}\n.nButtons #pictureToggle[aria-pressed=true]{background:#e5f5f0;color:#096c5c}\n#film{background:#0c1424;color:white}\n#filmBar,#filmInfo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px}\n#filmBar{height:37px;background:#162337;font-size:.9rem}\n#filmTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}\n#expandFilm{font-size:.8rem;background:#293d58;color:white;padding:5px 11px;flex:none}\n#expandFilm:hover{background:#3d5270}\n#screenArea{display:flex;justify-content:center;cursor:pointer;background:#070e1b}\n#screenArea video{width:100%;aspect-ratio:16/9;max-height:clamp(206px,32vh,354px);object-fit:contain;display:block;pointer-events:none}\n.largeFilm #screenArea video{max-height:none}\n#filmInfo{height:28px;font-size:.78rem;color:#c7d8ed;font-variant-numeric:tabular-nums}\n#pictureStatus{color:#9ce9d6}\n.deck.showFilm .mainpart{padding-block:8px 13px}\n.deck.showFilm .modes{height:47px}\n.deck.showFilm .lines{min-height:82px}\n.deck.showFilm .sentenceTools{margin-bottom:10px}\n.deck.showFilm .wavebox,.deck.showFilm .controls{margin-top:8px}\n.deck.showFilm #wave{height:38px}\n@media(max-width:790px){\n #screenArea video{max-height:none}\n #expandFilm{display:none}\n #filmBar{height:32px;font-size:.85rem}\n #filmInfo{height:26px;font-size:.74rem}\n .deck.showFilm .lines{min-height:80px;padding-block:7px}\n}\n@media(max-width:560px){\n .nButtons #pictureToggle svg{display:none}\n .nButtons #pictureToggle{padding-inline:7px}\n .newsBar:has(#pictureToggle:not([hidden])) .nMeta{display:flex;flex-direction:column;align-items:flex-start}\n .newsBar:has(#pictureToggle:not([hidden])) #newsStatus{display:none}\n}\n@media(max-width:370px){\n .newsBar:has(#pictureToggle:not([hidden])) .nButtons button{padding:8px 5px;font-size:.765rem}\n .newsBar:has(#pictureToggle:not([hidden])) .nMeta #newsDate{display:none}\n}\n\n.deck.showFilm .mainpart{display:flex;flex-direction:column}\n.deck.showFilm .controls{order:1;margin:0 0 10px}\n.deck.showFilm #phases{order:2}\n.deck.showFilm .wavebox{order:3}\n.deck.showFilm .sentenceTools{order:4;margin:8px 0 0}\n.deck.showFilm .lines{min-width:0}\n#filmBar button{padding:4px 9px}\n#screenArea{position:relative}\n#film.pausedFrame #screenArea:after{content:\"\";position:absolute;width:34px;height:34px;left:12px;bottom:10px;border-radius:50%;background:#09182ec9 url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z' fill='white'/%3E%3C/svg%3E\") no-repeat center/18px;pointer-events:none}\n@media(max-width:370px){.nButtons #pictureToggle{letter-spacing:-.4px}}\n"
+
+// The existing Web Audio clock and reviewed sentence boundaries are authoritative.
+// The muted video is requested only for the active news story, never for the whole feed.
+let videoOn=readOwn('picture:1',true)!==false
+let picture=null, videoFailure=null
+function videoAvailable(){
+ return mode==='TNT'&&!!model.edition?.video&&!isRemoved(model.edition)
+}
+function videoWanted(){
+ return videoOn&&videoAvailable()&&videoFailure!==model.edition.stem
+}
+function videoButton(){
+ const b=$('pictureToggle')
+ b.hidden=!videoAvailable()
+ if(b.hidden)return
+ const retry=videoFailure===model.edition.stem
+ const active=videoOn&&!retry
+ b.setAttribute('aria-pressed',String(active))
+ b.title=retry?'视频未能载入，点击重试':active?'双语聆听时同步播放画面，点击关闭':'开启双语聆听同步视频'
+ byId('pictureLabel',retry?'重试视频':active?'视频 · 开':'视频 · 关')
+}
+function pictureStatus(msg){
+ if($('pictureStatus').textContent!==msg)byId('pictureStatus',msg)
+}
+function freezeVideo(){
+ const player=picture
+ if(!player)return
+ player.wait?.()
+ player.runID=null
+ player.v.pause()
+ clearTimeout(player.stopTimer)
+}
+function dropVideo(){
+ if(!picture)return
+ freezeVideo()
+ const {v,watch}=picture
+ picture=null
+ clearTimeout(watch)
+ v.removeAttribute('src');v.load();v.remove()
+ $('film').hidden=true
+ mount.querySelector('.art').hidden=false
+ mount.querySelector('.deck').classList.remove('showFilm','largeFilm')
+ $('expandFilm').setAttribute('aria-pressed','false');byId('expandFilm','放大')
+ requestAnimationFrame(landscape)
+}
+function pictureError(player){
+ if(picture!==player)return
+ videoFailure=player.stem
+ dropVideo();videoButton()
+ tip('视频暂时不可用，已切回纯音频。可点「重试视频」。',4800)
+}
+function showFilm(player){
+ if(player!==picture)return
+ player.ready=true
+ clearTimeout(player.watch)
+ $('film').hidden=false
+ mount.querySelector('.art').hidden=true
+ mount.querySelector('.deck').classList.add('showFilm')
+}
+function cuePicture(player,seconds){
+ player.target=seconds
+ const v=player.v
+ if(!v.readyState)return
+ try{
+  if(seconds>=v.duration||!v.videoWidth)throw Error()
+  if(Math.abs(v.currentTime-seconds)>.025)v.currentTime=seconds
+  player.corrected=performance.now()
+ }catch{pictureError(player)}
+}
+function preparePicture(clip,skip=0){
+ if(!videoWanted()||document.hidden)return null
+ const ep=model.edition
+ if(picture?.stem!==ep.stem)dropVideo()
+ if(!picture){
+  const v=document.createElement('video')
+  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto'
+  v.disablePictureInPicture=true;v.disableRemotePlayback=true
+  v.setAttribute('aria-label','CNN 10 · '+ep.title)
+  const player=picture={v,stem:ep.stem,ready:false,runID:null,started:false,corrected:0,target:clip.a}
+  $('screenArea').prepend(v)
+  v.addEventListener('error',()=>pictureError(player))
+  v.addEventListener('volumechange',()=>{if(!v.muted)v.muted=true})
+  v.addEventListener('loadedmetadata',()=>{
+   if(player===picture)cuePicture(player,player.target)
+  })
+  const ready=()=>{
+   if(player!==picture||v.seeking||v.readyState<2)return
+   if(!player.ready&&Math.abs(v.currentTime-player.target)>.3){
+    cuePicture(player,player.target);return
+   }
+   showFilm(player);player.wait?.()
+   followSpeech()
+  }
+  for(const ev of ['loadeddata','seeked','canplay'])v.addEventListener(ev,ready)
+  v.addEventListener('playing',()=>{
+   if(player!==picture||player.runID!==token||!playing||!source||step().id!=='T'||document.hidden)v.pause()
+  })
+  player.watch=setTimeout(()=>pictureError(player),14000)
+  v.src=ep.video+'#t='+ep.a.toFixed(3)+','+ep.b.toFixed(3)
+ }
+ const player=picture
+ player.line=idx
+ byId('filmTitle',model.title)
+ byId('filmRange',stamp(clip.a,true)+' – '+stamp(clip.b,true))
+ pictureStatus('正在定位画面…')
+ cuePicture(player,Math.min(clip.b-.01,clip.a+skip*cfg.speed))
+ return picture
+}
+function awaitPicture(player,id){
+ if(!player||player!==picture||id!==token||document.hidden)return
+ const v=player.v
+ if(player.ready&&v.readyState>=2&&!v.seeking)return
+ // Never hold up the lesson indefinitely on slow or unavailable video.
+ const budget=player.ready?380:player.waited?0:1800
+ if(!budget)return
+ player.waited=true
+ return new Promise(resolve=>{
+  const finish=()=>{clearTimeout(deadline);player.wait=null;resolve()}
+  const deadline=setTimeout(finish,budget)
+  player.wait=finish
+ })
+}
+function followSpeech(){
+ const p=picture
+ if(!p||!p.ready||p.runID!==token||!playing||!source||speechPending||document.hidden)return
+ const v=p.v,clip=step().clip
+ if(!clip||step().id!=='T')return
+ const now=clip.a+elapsed()*cfg.speed
+ if(now>=clip.b-.012){freezeVideo();return}
+ if(v.seeking||v.readyState<2){pictureStatus('画面缓冲中…');return}
+ const gap=now-v.currentTime
+ if(Math.abs(gap)>.16&&(v.paused||performance.now()-p.corrected>320)){
+  cuePicture(p,now)
+  return
+ }
+ if(v.paused&&!p.started){
+  p.started=true
+  try{
+   v.muted=true;v.playbackRate=cfg.speed
+   const id=token
+   const promise=v.play()
+   promise?.catch(e=>{
+    if(picture===p&&p.runID===id&&token===id&&e.name!=='AbortError')pictureError(p)
+   }).finally(()=>{if(p.runID===id)p.started=false})
+  }catch{pictureError(p);return}
+ }
+ pictureStatus(phase===0?'英文原声':'英文重听')
+}
+function pictureStart(id){
+ if(!picture||!videoWanted()||!source||!playing||id!==token||step().id!=='T')return
+ const p=picture
+ p.runID=id;p.started=false
+ const clip=step().clip
+ // A time limit in addition to onended covers a backgrounded or throttled animation loop.
+ clearTimeout(p.stopTimer)
+ p.stopTimer=setTimeout(()=>{if(picture===p&&p.runID===id)freezeVideo()},Math.max(0,(clip.b-clip.a)/cfg.speed-elapsed())*1000)
+ followSpeech()
+}
+function pictureRender(){
+ if(videoFailure&&videoFailure!==model.edition?.stem)videoFailure=null
+ if(picture&&(!videoWanted()||picture.stem!==model.edition?.stem))dropVideo()
+ videoButton()
+ if(!picture)return
+ if(picture.line!==idx)preparePicture(cur(),0)
+ if(!picture)return
+ $('film').classList.toggle('pausedFrame',!playing)
+ if(!playing)pictureStatus(ended?'本轮完成':'已暂停')
+ else if(step().id!=='T')pictureStatus(step().id==='N'?'中文 · 定格':'停顿 · 定格')
+}
+function initPicture(){
+ $('whole').insertAdjacentHTML('beforebegin','<button id="pictureToggle" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg><span id="pictureLabel">视频 · 开</span></button>')
+ mount.querySelector('.art').insertAdjacentHTML('afterend','<div id="film" hidden><div id="filmBar"><b id="filmTitle"></b><button id="expandFilm" type="button" aria-pressed="false">放大</button></div><div id="screenArea"></div><div id="filmInfo"><span id="pictureStatus"></span><span id="filmRange"></span></div></div>')
+ $('expandFilm').onclick=()=>{
+  const large=mount.querySelector('.deck').classList.toggle('largeFilm')
+  $('expandFilm').setAttribute('aria-pressed',String(large));byId('expandFilm',large?'收起':'放大')
+ }
+ $('screenArea').onclick=()=>toggle()
+ $('pictureToggle').onclick=()=>{
+  const retry=videoFailure===model.edition?.stem
+  videoFailure=null;videoOn=retry||!videoOn
+  writeOwn('picture:1',videoOn)
+  if(!videoOn)dropVideo()
+  else{
+   preparePicture(cur(),step().id==='T'?elapsed():0)
+   pictureStart(token)
+  }
+  pictureRender()
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){freezeVideo();return}
+  if(videoWanted()&&playing&&step().id==='T'){
+   preparePicture(cur(),elapsed());pictureStart(token)
+  }
+ })
+ window.addEventListener('pagehide',dropVideo)
+}
+
+initStudio();initPicture();bind();observeVoices();bootNews();landscape()
 
 
 })()</script><script>
