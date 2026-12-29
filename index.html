@@ -508,7 +508,7 @@ function pickVoice(isN){
   const primary=localEnglish()
   if(!model.scene)return primary
   const other=voices().find(v=>!remote(v)&&/^en(-|_|$)/i.test(v.lang)&&v.voiceURI!==primary?.voiceURI)
-  const alternate=model.scene.channel==='daily'?idx%2:[[1,3,5],[3],[0,2,4]][model.scene.i]?.includes(idx)
+  const alternate=idx%2
   if(primary)return (alternate&&other)||primary
   // System fallback only for unmodified public scripts.
   if(model.scene.data[2][idx]?.[0]===cur().en&&window.speechSynthesis)return {lang:'en-US',name:'系统英语',system:true}
@@ -1224,7 +1224,7 @@ async function generateChinese(){
 function guide(){
  dialog('练习指南',
  '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
- '<h3>三个频道</h3><p>新闻英语练习原声，日常对话和教师英语用设备上的英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。到期后在「表达库」复习。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。选话题可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
+ '<h3>两个频道</h3><p>新闻英语练习原声，可在「新闻分类」中按主题选文章，点「编辑分类」为同一篇新闻设置多个标签。日常对话使用设备英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。表达库按来源文章或对话分组，展开一篇可查看和复习其中的语块。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。点「新闻分类」可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
  '<h3>TNT　双语聆听</h3><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
  '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。常规播放不录音。点字幕下的「录音对比」可单独录一句，并自动按原声、我的录音的顺序回听。</p>'+
@@ -1906,22 +1906,96 @@ function updateBar(){
  $('save').innerHTML=icon('save')+(model.edition?'保存进度':'保存练习')
  updateStudio()
 }
+// Use the selected story's title and captions, not the title of the full broadcast.
+const subjects=[
+ ['biology','生物','Biology',/\b(?:biolog\w*|species|animal\w*|insects?|wildlife|birds?|mammals?|plant[s]?|dinosaurs?|fossil\w*|genetic\w*|dna|cells?|bacteria|marine life|ecosystems?|coral|whales?|sharks?|pandas?|turtles?|evolution)\b|生物|物种|动物|植物|化石|基因|生态|恐龙/i],
+ ['geography','地理','Geography',/\b(?:geograph\w*|continents?|glaciers?|mountains?|volcano\w*|rivers?|earthquakes?|islands?|coastlines?|deserts?|geolog\w*|arctic|antarctica|oceans?|landforms?|national parks?)\b|地理|山脉|火山|冰川|地震|南极|北极|海洋|国家公园/i],
+ ['travel','旅行','Travel',/\b(?:travel\w*|touris\w*|tour[s]?|vacations?|trips?|sightseeing|destinations?|passports?|airlines?|airports?|hotels?|flights?|visas?|national parks?)\b|旅行|旅游|游客|航班|景点|签证|度假/i],
+ ['technology','科技','Technology',/\b(?:ai|artificial intelligence|technolog\w*|robots?|robotics|google|chatbots?|software|internet|cyber\w*|smartphones?|computers?|microchips?|digital|algorithms?|social media)\b|科技|人工智能|机器人|谷歌|网络安全|芯片|算法/i],
+ ['education','教育','Education',/\b(?:schools?|educat\w*|students?|teachers?|universit\w*|classrooms?|colleges?|campus|homework|curriculum)\b|学校|大学|学生|教育|课堂|教师/i],
+ ['environment','环境','Environment',/\b(?:climate|weather|environment\w*|pollution|recycl\w*|conservation|drought\w*|emissions?|flood\w*|wildfires?|renewable|warming|hurricanes?)\b|环保|污染|气候|洪水|野火|自然保护|回收/i],
+ ['science','科学','Science',/\b(?:science|scientists?|scientific|physics|astronom\w*|nasa|astronauts?|planets?|spacecraft|solar|satellites?|laborator\w*|researchers?|experiments?|medicine|medical|health)\b|科学|太空|宇航|实验|医学|健康/i],
+ ['world','国际','World',/\b(?:g20|summit|president|prime minister|diploma\w*|sanctions?|parliament|intelligence agenc\w*|elections?|united nations|foreign policy|conflict|military)\b|峰会|国际|总统|总理|情报机构|制裁|外交/i],
+ ['business','经济','Business',/\b(?:econom\w*|currenc\w*|markets?|inflation|business\w*|tariffs?|exports?|imports?|minimum wage|banknotes?|trade deal|euros?)\b|经济|通货膨胀|工资|货币|关税|欧元|纸币/i],
+ ['culture','文化','Culture',/\b(?:art|artists?|culture|cultural|languages?|festivals?|tradition\w*|museums?|movies?|films?|sports?|athletes?|olympic\w*|soccer|basketball|skateboard\w*|word of the year)\b|文化|艺术|电影|节日|体育|博物馆|运动员|年度词汇|滑板/i],
+ ['other','其他','Other',null]
+]
+const subjectIDs=subjects.map(s=>s[0])
+const newsPrefs=s=>'subjects:1:'+s.stem
+const filterSubjects=ids=>subjectIDs.filter(id=>Array.isArray(ids)&&ids.includes(id))
+function autoSubjects(s){
+ const known=[['technology','education'],['world','technology','business'],['world','geography','technology']][seedNames.indexOf(s.stem)]
+ if(known)return known
+ const text=[s.title,...s.rows.map(r=>r.en+' '+r.zh)].join(' ')
+ const ids=subjects.filter(([,,,pattern])=>pattern?.test(text)).map(t=>t[0])
+ return ids.length?ids:['other']
+}
+function subjectsOf(s){
+ const saved=filterSubjects(readOwn(newsPrefs(s)))
+ return saved.length?saved:autoSubjects(s)
+}
+function subjectNames(ids){
+ return ids.map(k=>subjects[subjectIDs.indexOf(k)][1]).join(' · ')
+}
+function editSubjects(story){
+ const picked=new Set(subjectsOf(story))
+ dialog('编辑新闻分类','<h3 class="articleName">'+esc(story.title)+'</h3><p>可选择多个分类，修改只保存在本浏览器。</p>'+
+ '<div id="pickSubjects" class="subjectPills"></div><div class="actions"><button id="cancelTags">返回</button><button class="alt" id="autoTags">恢复自动</button><button class="primary" id="saveTags">保存</button></div>')
+ function draw(){
+  $('pickSubjects').innerHTML=subjects.map(([k,zh,en])=>'<button data-topic="'+k+'" aria-pressed="'+picked.has(k)+'">'+zh+' '+en+'</button>').join('')
+  all('[data-topic]').forEach(b=>b.onclick=()=>{
+   const k=b.dataset.topic
+   if(picked.has(k))picked.delete(k)
+   else {if(k==='other')picked.clear();else picked.delete('other');picked.add(k)}
+   b.setAttribute('aria-pressed',picked.has(k))
+   all('[data-topic]').forEach(x=>x.setAttribute('aria-pressed',picked.has(x.dataset.topic)))
+   $('saveTags').disabled=!picked.size
+  })
+ }
+ draw()
+ const commit=ids=>{
+  if(!writeOwn(newsPrefs(story),ids))return tip('无法保存分类，请检查本机存储空间。')
+  selectedSubjects.clear()
+  updateBar();openNews()
+ }
+ $('cancelTags').onclick=openNews
+ $('autoTags').onclick=()=>commit(null)
+ $('saveTags').onclick=()=>commit([...picked])
+}
+const selectedSubjects=new Set()
 function showTopics(){
  if(!$('newsList'))return
  byId('refreshReport',checking?'正在检查更新…':report)
  $('refreshNews').disabled=checking
- $('newsList').innerHTML=bookshelf.map((s,i)=>
-  '<button type="button" class="headItem" data-book="'+i+'" aria-pressed="'+(model.edition?.date===s.date)+'"><span class="itemBody"><b>'+esc(s.title)+'</b><small>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+' · '+(s.xnc||seedNames.includes(s.stem)&&s.rows[0].zh?'许南川 · AI 配音':s.rows[0].zh?'中文提示':'英文字幕')+'</small></span><span class="headTime">'+stamp(s.b-s.a)+'<small>'+s.rows.length+' 段</small></span></button>'
- ).join('')
- for(const b of $('newsList').querySelectorAll('button'))b.onclick=()=>{
+ const entries=bookshelf.map((s,i)=>({s,i,tags:subjectsOf(s)}))
+ const matches=entries.filter(e=>!selectedSubjects.size||e.tags.some(k=>selectedSubjects.has(k)))
+ const pills=[['','全部','',entries.length],...subjects.map(([k,z,en])=>[k,z,en,entries.filter(e=>e.tags.includes(k)).length])]
+ $('subjectFilter').innerHTML=pills.map(([k,z,en,count])=>'<button data-filter="'+k+'" aria-pressed="'+(k?selectedSubjects.has(k):!selectedSubjects.size)+'">'+z+(en?' '+en:'')+'<small>'+count+'</small></button>').join('')
+ all('[data-filter]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.filter
+  if(!k)selectedSubjects.clear()
+  else if(selectedSubjects.has(k))selectedSubjects.delete(k)
+  else selectedSubjects.add(k)
+  showTopics()
+  $('newsList').scrollTop=0
+  all('[data-filter]').find(x=>x.dataset.filter===k)?.focus({preventScroll:true})
+ })
+ byId('filterCount',matches.length+' 篇 · '+(selectedSubjects.size?'匹配任一所选分类':'可多选分类'))
+ $('newsList').innerHTML=matches.map(({s,i,tags})=>
+  '<div class="storyEntry"><button type="button" class="headItem" data-book="'+i+'" aria-pressed="'+(model.edition?.stem===s.stem)+'"><span class="itemBody"><b>'+esc(s.title)+'</b><small>'+s.date+'　'+stamp(s.a)+' – '+stamp(s.b)+' · '+(s.xnc||seedNames.includes(s.stem)&&s.rows[0].zh?'许南川 · AI 配音':s.rows[0].zh?'中文提示':'英文字幕')+'</small></span><span class="headTime">'+stamp(s.b-s.a)+'<small>'+s.rows.length+' 段</small></span></button>'+
+  '<div class="storyFoot"><span>'+subjectNames(tags)+'</span><button data-tag-edit="'+i+'" aria-label="编辑分类 · '+esc(s.title)+'">编辑分类</button></div></div>'
+ ).join('')||'<div class="noStories">当前新闻中暂无匹配的文章。<button class="alt" id="allStories">查看全部新闻</button></div>'
+ if($('allStories'))$('allStories').onclick=()=>{selectedSubjects.clear();showTopics()}
+ all('[data-book]').forEach(b=>b.onclick=()=>{
   const story=bookshelf[+b.dataset.book]
   close()
-  if(model.edition?.date!==story.date)openStory(story)
- }
+  if(model.edition?.stem!==story.stem)openStory(story)
+ })
+ all('[data-tag-edit]').forEach(b=>b.onclick=()=>editSubjects(bookshelf[+b.dataset.tagEdit]))
 }
 function openNews(){
- dialog('CNN 10 新闻原声','<div class="nActions"><span id="refreshReport"></span><button id="refreshNews" class="alt">检查更新</button></div>'+
-  '<div id="newsList" class="nList"></div><p class="hint">打开时自动检查新一期，每条约 1–2 分钟。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。中文配音发布后选择「自动」或「许南川」即可听。待配音时可先用 TMTT 练习。</p>'+
+ dialog('新闻分类','<div class="nActions"><span id="refreshReport"></span><button id="refreshNews" class="alt">检查更新</button></div>'+
+  '<div id="subjectFilter" class="subjectPills" role="group" aria-label="按主题筛选"></div><span id="filterCount" role="status"></span><div id="newsList" class="nList"></div><p class="hint">按标题和字幕自动归类，可编辑分类。原声来自 CNN 10，音源与英文字幕由 ListeningExpress 提供。字幕及切点可能有少量误差。中文配音发布后选择「自动」或「许南川」即可听。待配音时可先用 TMTT 练习。</p>'+
   '<p class="nCredit">'+storyLink(model.edition||bookshelf[0])+'</p>')
  $('refreshNews').onclick=()=>{loadSeed();refreshNews(false)}
  showTopics()
@@ -1985,7 +2059,7 @@ async function refreshNews(auto){
   if(!bookshelf.some(s=>s.stem===seedNames[0]))bookshelf.push(seedStory())
   if(auto&&!touched&&!playing&&!job&&!$('dialog').open&&model.edition&&bookshelf[0].date>model.edition.date)openStory(bookshelf[0])
   report=recent[0].date>bookshelf[0].date?'新一期暂无可用片段':bookshelf.length+' 条新闻 · 每条 1–2 分钟'
-  if(model.edition&&model.edition.date<bookshelf[0].date)report='有更新 · 点选话题'
+  if(model.edition&&model.edition.date<bookshelf[0].date)report='有更新 · 点新闻分类'
  }catch{report='目录未连接 · 可重试'}finally{checking=false;refreshView()}
 }
 async function loadSeed(){
@@ -2117,6 +2191,7 @@ function bind(){
 mount.querySelector("style").textContent+="\nmain.shell{padding-top:15px}\n.studioBar,.stations,.studioTools,.sentenceTools,.studioTitle,.takeActions,.takePanel,.tokens,.grades{display:flex;align-items:center;gap:6px}\n.studioBar,.studioTitle{justify-content:space-between}\n.studioBar{margin-bottom:12px}\n.stations{border-radius:13px;background:#e6ecf7;padding:4px;gap:2px}\n.stations button,.studioTools button{color:#51617d;min-height:40px}\n.stations button{padding-inline:22px}\n.stations button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #13377919;color:#254fdb;font-weight:700}\n.studioTools svg{color:var(--blue)}\n.studioTools small{background:#e4ebff;color:#244dcf;border-radius:6px;padding:2px 6px;font-size:.78rem}\n#dueLabel{color:#08755e;background:#d5f5e8}\n.sentenceTools{justify-content:center;gap:12px;margin:0 0 14px}\n.sentenceTools button{background:#edf3ff;color:#2851cc;padding:7px 13px;font-size:.87rem;gap:6px}\n.sentenceTools svg{width:17px;height:17px}\n.sentenceTools button:hover{background:#dbe7ff}\n#capture{background:#e8f6f3;color:#10735e}\n#capture:hover{background:#d3f0e9}\n.mainpart .lines{min-height:clamp(98px,13vh,140px);padding:10px 0 12px}\n.studioInfo,.chunkRow small{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}\n.prompt{padding:12px 0;border-bottom:1px solid var(--edge)}\n.prompt strong,.reference,.recall,.chunkRow,.suggestions button{overflow-wrap:anywhere;white-space:normal}\n.prompt strong{display:block;font-size:1.11rem;line-height:1.45;margin:4px 0 7px}\n.prompt b,.prompt button,.prompt summary{font-size:.83rem;color:#345dc8}\n.prompt button{background:var(--cloud);padding:7px 10px}\n.prompt button[aria-pressed=true]{background:#e5f8ee;color:#087456}\n.prompt summary{cursor:pointer;color:#65768d}\n.suggestions button,.chunkRow{width:100%;align-items:flex-start;flex-direction:column;text-align:left;gap:3px;margin-top:8px;padding:12px;border:1px solid var(--edge)}\n.suggestions span,.chunkRow span{color:#536885;font-weight:400;font-size:.9rem}\n.chunkRow b,.suggestions b{font-size:1.04rem;color:#264fbd}\n.tokens{flex-wrap:wrap;gap:4px;margin:12px 0}\n.tokens button{background:var(--cloud);white-space:normal;overflow-wrap:anywhere;padding:6px 8px}\n.tokens button[aria-pressed=true]{background:#2856dc;color:white}\n.recall{text-align:center;margin:25px 0;font-size:1.35rem}\n.grades{margin:18px 0 12px}\n.grades button{flex:1;flex-direction:column;background:#edf3ff;color:#3258ca;gap:3px}\n.grades button:first-child{background:#fff1ef;color:#ad4431}\n.grades button:last-child{background:#e1f6ef;color:#087456}\n#clearTake,#removeCard{color:#b33337}\n.reference{font-size:1.16rem;font-weight:600;line-height:1.45;margin-bottom:18px}\n.takePanel{background:#f1f5ff;border-radius:12px;margin-bottom:10px;padding:8px;gap:8px;color:#315bda}\n.takePanel.mine{background:#edf9f6;color:#067761}\n.takePanel button{min-width:95px;display:grid;grid-template-columns:20px auto;gap:3px 6px}\n.takePanel small{grid-column:2;font-variant-numeric:tabular-nums}\n.takePanel canvas{flex:1;width:0;height:50px;min-width:0}\n.takeActions,.studioTitle{flex-wrap:wrap}\n.takeActions button:not(#clearTake){flex:1}\n#recordTake.recording{background:#c33141}\n#takeState{min-height:28px}\n@media(max-width:710px){\n .studioBar{flex-direction:column;gap:5px;margin-bottom:6px}\n .studioTools,.stations{width:100%}\n .studioTools button,.stations button{flex:1;padding:6px 3px;min-height:36px;font-size:.86rem;gap:5px}\n .studioTools button svg{width:17px}\n main.shell{padding-top:9px}\n .sentenceTools{margin-bottom:12px}\n .mainpart .lines{min-height:94px}\n .deck .art{height:124px}\n .takeActions button,.studioTitle button{font-size:.84rem;padding-inline:8px}\n #content{padding:17px}\n}\n@media(max-width:360px){\n .studioTools button svg{display:none}\n .takeActions button,.studioTitle button{font-size:.8rem;padding-inline:6px}\n .takePanel button{min-width:76px}\n}\n\n@media(min-width:791px) and (max-height:960px){\n .top{height:60px}\n main.shell{padding-top:10px}\n .studioBar,.newsBar{margin-bottom:9px}\n .newsBar{padding-block:6px}\n .deck .art{height:clamp(105px,16vh,154px)}\n .deck .modes{height:56px}\n .deck .mainpart{padding-block:12px 16px}\n .deck .lines{min-height:92px}\n .deck .wavebox{margin-top:12px}\n #wave{height:clamp(38px,6vh,60px)}\n .deck .controls{margin-top:9px}\n}\n"
 
 // Topics are a bilingual script, three discussion prompts and transferable English chunks.
+mount.querySelector("style").textContent+="\n.subjectPills{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}\n.subjectPills button{background:#f1f5fa;color:#445977;padding:7px 10px;gap:6px;font-size:.8rem;border-radius:9px}\n.subjectPills button[aria-pressed=true]{background:#315df6;color:white}\n.subjectPills small{font-size:.74rem;font-variant-numeric:tabular-nums;opacity:.87}\n.subjectPills button:hover{box-shadow:inset 0 0 0 1px #7897f6}\n#filterCount{display:block;margin:12px 0 6px;font-size:.8rem;color:var(--muted)}\n.storyEntry{min-width:0;border:1px solid #dae3f2;border-radius:12px;overflow:hidden;background:white}\n#newsList .storyEntry .headItem{border:none;border-radius:0;padding:12px}\n.storyFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px 3px 12px;border-top:1px solid #edf1f8;font-size:.79rem;color:#2853bb}\n.storyFoot button{font-size:.79rem;color:#4a607e;padding:6px 8px}\n.articleName,.storyFoot span,.articleFolder summary b{overflow-wrap:anywhere}\n.noStories{text-align:center;padding:18px 4px;color:var(--muted);font-size:.9rem}\n.noStories button{margin:12px auto 0}\n.articleFolder{margin:10px 0;border:1px solid #dae3f2;border-radius:13px;overflow:hidden}\n.articleFolder summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:13px 15px;list-style:none}\n.articleFolder summary::-webkit-details-marker{display:none}\n.articleFolder summary:after{content:\"\";width:7px;height:7px;border-right:2px solid #55719a;border-bottom:2px solid #55719a;transform:rotate(45deg);margin:0 3px 3px auto;flex:none}\n.articleFolder[open] summary:after{transform:rotate(225deg);margin-top:5px}\n.articleFolder summary:focus-visible{outline-offset:-3px}\n.articleFolder summary:hover,.articleFolder[open] summary{background:#eff4ff}\n.articleFolder summary b{display:block;line-height:1.5;font-size:.98rem}\n.articleFolder summary small{display:block;margin-top:4px;color:#566e94;font-size:.81rem}\n.articleFolder .chunkRow{margin:0;border-radius:0;border:none;border-top:1px solid #e6ebf2;padding:11px 15px}\n.articleFolder .folderReview{margin:8px 12px;padding:7px 11px;font-size:.84rem}\n#bankHelp{margin-top:15px;font-size:.82rem;color:var(--muted)}\n#bankHelp summary{cursor:pointer}\n#content .bankSearch{margin:12px 0 6px}\n#bankActions{gap:4px}\n#bankActions button{padding:7px 9px;font-size:.85rem}\n@media(max-width:520px){\n .subjectPills{gap:5px}\n .subjectPills button{padding:7px 8px;font-size:.77rem;gap:4px}\n #content #bankActions button{padding-inline:6px;font-size:.79rem}\n .articleFolder summary{padding:12px}\n .nButtons #chooseStory{padding-inline:8px}\n #newsList .storyEntry .headItem{padding:10px}\n}\n\n#sourceLabel{max-width:100%}\n#kind{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n#bankActions{margin-top:9px}\n.articleFolder summary small{display:flex;flex-wrap:wrap;gap:3px 9px;align-items:center}\n.articleFolder summary small span{white-space:nowrap}\n#newsList .itemBody small{white-space:normal;line-height:1.5}\n@media(max-width:520px){\n #newsList .itemBody small{font-size:.75rem}\n .articleFolder summary small{font-size:.77rem}\n .subjectPills button{padding-inline:7px}\n}\n"
 const scenes = {
  daily:[
   ['迟到了，怎么改约？','约时间',[
@@ -2168,45 +2243,6 @@ const scenes = {
    ['keep an eye out for','留意寻找','Could you keep an eye out for my keys?']
   ]]
  ],
- teacher:[
-  ['追问学生的判断依据','课堂追问',[
-   ['How do you think the girl feels here?','你觉得女孩这时是什么心情？'],
-   ['I think she’s nervous.','我觉得她很紧张。'],
-   ['What makes you say that?','你为什么这么说？'],
-   ['She keeps checking the time.','她一直在看时间。'],
-   ['Can you point to another clue in the text?','你能再从文中找出一条线索吗？'],
-   ['She reads the same message three times.','她把同一条消息读了三遍。'],
-   ['Good catch. Who can build on that idea?','观察得很仔细。谁能接着说说？']
-  ],['Which details support the student’s interpretation?','Why might a teacher ask for a second clue?','A student says the girl is excited. How would you explore both readings?'],[
-   ['What makes you say that','追问判断的依据','You think he’s joking. What makes you say that?'],
-   ['Can you point to','请学生指出具体证据','Can you point to a line that shows a change?'],
-   ['Who can build on','邀请同伴接着补充','Who can build on Mei’s answer?']
-  ]],
-  ['带学生做骑楼导览','活动指令',[
-   ['Choose one person to stay with your design.','选一位同学留下来介绍你们的设计。'],
-   ['Everyone else, move one group to the right.','其他同学向右移动一组。'],
-   ['As you listen, note down one feature the group kept.','听的时候，记下这个组保留的一处特色。'],
-   ['Do we need to write down every detail?','我们需要把每个细节都记下来吗？'],
-   ['Just one feature. Then ask how people use it today.','只记一处。然后问问大家今天怎么使用它。'],
-   ['Before we start, who can walk us through the first step?','开始之前，谁能给大家说说第一步怎么做？']
-  ],['What do visitors need to find out about each design?','Which instruction would you demonstrate instead of explaining?','Your class looks confused. How would you give the instructions again?'],[
-   ['Choose one person to','指定一人承担任务','Choose one person to report back.'],
-   ['As you listen','布置听中任务','As you listen, circle the words you hear.'],
-   ['walk us through','请对方分步说明','Could you walk us through your solution?']
-  ]],
-  ['学生卡住时，给一点提示','解释与反馈',[
-   ['I know what I mean, but I can’t think of the word.','我心里明白，但想不起那个词了。'],
-   ['Take your time. Can you describe what it does?','慢慢来。你能描述一下它有什么用吗？'],
-   ['It keeps people dry when it rains.','下雨的时候，它能给人挡雨。'],
-   ['So it gives people shelter. Is that what you mean?','所以它能给人遮风挡雨。你是这个意思吗？'],
-   ['Yes. The arcades give people shelter.','对，骑楼下的廊道能给人遮风挡雨。'],
-   ['Exactly. Now try putting that in your own words.','没错。现在试试用自己的话说一遍。']
-  ],['How does the teacher help the student find the word?','When would you give a student the word directly?','A learner forgets the word “recycle.” What hint would you give?'],[
-   ['Take your time','让对方不必着急','Take your time. We can wait.'],
-   ['Is that what you mean','确认自己是否理解对方','You want a quieter room. Is that what you mean?'],
-   ['in your own words','用自己的话表达','Explain the rule in your own words.']
-  ]]
- ]
 }
 const newsPractice=[
  [['What did Google initially tell schools about turning off AI features?','Who should decide whether AI summaries appear in school searches, and why?','How would you teach students to check an AI summary against the original source?'],[
@@ -2224,7 +2260,7 @@ const newsPractice=[
 ]
 
 
-const channels={news:'新闻英语',daily:'日常对话',teacher:'教师英语'}
+const channels={news:'新闻英语',daily:'日常对话'}
 const dayNumber=()=>Math.floor((Date.now()+28800000)/86400000)
 const dateText=d=>new Date(d*86400000).toISOString().slice(0,10)
 const currentChannel=()=>model.scene?.channel||(model.edition?'news':'local')
@@ -2259,7 +2295,7 @@ function practice(){
     'How would you use “'+chunks[1][0]+'” in a different situation?'],
    ['What does the second speaker need from the first?',
     'Which line makes it easier for the other person to respond, and why?',
-    sc.channel==='teacher'?'How would you adapt this exchange for a student who is afraid to speak?':'Imagine the other person is a stranger. How would you start the conversation?']
+    'Imagine the other person is a stranger. How would you start the conversation?']
   ]
   q=variants[rotation]
  }else if(n>=0){
@@ -2310,7 +2346,11 @@ function updateStudio(){
  const scene=model.scene, channel=currentChannel()
  all('[data-channel]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.channel===channel)))
  $('station').innerHTML=scene?scene.data[1]:model.edition?'CNN <em>10</em>':'本地练习'
- if(scene){
+ if(model.edition){
+  const tags=subjectsOf(model.edition)
+  byId('kind','CNN 10 · '+subjectNames(tags.slice(0,2))+(tags.length>2?' +'+(tags.length-2):''))
+  $('kind').title=subjectNames(tags)+' · 新闻原声 · '+stamp(model.edition.a)+' – '+stamp(model.edition.b)
+ }else if(scene){
   byId('newsDate',pad(scene.i+1)+' / '+pad(scenes[channel].length))
   byId('newsStatus','原创情境 · 设备朗读')
   byId('kind',channels[channel]+' · '+scene.data[1])
@@ -2319,7 +2359,7 @@ function updateStudio(){
  }else if(!model.edition){
   byId('newsDate','');byId('newsStatus','自选音频')
  }
- byId('chooseStory',scene?'换情境':model.edition?'选话题':'选新闻')
+ byId('chooseStory',scene?'换情境':model.edition?'新闻分类':'选新闻')
  refreshCounts()
 }
 function refreshCounts(){
@@ -2366,6 +2406,35 @@ function initStudio(){
 
 const cardKey='chunks:1'
 const normalizeChunk=s=>s.trim().toLowerCase().replace(/[’‘]/g,"'").replace(/[.?!…,]+$/,'').replace(/\s+/g,' ')
+
+// Older backups only have the lesson title. Preserve those cards and dates in place.
+function articleKey(c){
+ if(c.sourceID)return c.sourceID
+ const name=String(c.title||'').trim()
+ const known=seedTitle.indexOf(name)
+ if(known>=0)return seedNames[known]
+ const scene=scenes.daily.findIndex(t=>t[0]===name)
+ if(scene>=0)return 'daily-'+scene
+ const matching=bookshelf.filter(s=>s.title===name)
+ if(matching.length===1)return matching[0].stem
+ if(name===model.title)return lessonID()
+ return 'title:'+name
+}
+function articleCardKey(c){
+ return JSON.stringify([articleKey(c),normalizeChunk(c.text)])
+}
+function articleGroups(list){
+ const groups=new Map()
+ list.forEach((c,i)=>{
+  const id=articleKey(c)
+  if(!groups.has(id)){
+   const title=id===lessonID()?model.title:bookshelf.find(s=>s.stem===id)?.title||c.title||'未标明来源'
+   groups.set(id,{id,title,items:[]})
+  }
+  groups.get(id).items.push({c,i})
+ })
+ return [...groups.values()].sort((a,b)=>Number(b.id===lessonID())-Number(a.id===lessonID()))
+}
 function cards(){
  const list=readOwn(cardKey,[])
  return Array.isArray(list)?list:[]
@@ -2380,7 +2449,7 @@ function suggestions(items){
 function bindSuggestions(items,back){
  all('[data-suggest]').forEach(b=>b.onclick=()=>{
   const [text,hint,example]=items[+b.dataset.suggest]
-  const existing=cards().find(c=>normalizeChunk(c.text)===normalizeChunk(text))
+  const existing=cards().find(c=>articleKey(c)===lessonID()&&normalizeChunk(c.text)===normalizeChunk(text))
   chunkForm(existing||{text,hint,example},back)
  })
 }
@@ -2389,7 +2458,7 @@ function chunkForm(card={},back){
  const quote=fromLine?cur().en||'':card.quote||''
  const words=quote.split(/\s+/).filter(Boolean)
  const items=practice().chunks
- dialog(editing?'编辑语块':'摘录语块',
+ dialog(editing?'编辑语块':'摘录语块','<div class="studioInfo">来源 · '+esc(editing?card.title||'未标明来源':model.title)+'</div>'+
  (fromLine&&words.length?'<div class="studioInfo">点首词，再点末词，选取连续语块</div><div class="tokens">'+words.map((word,i)=>'<button data-word="'+i+'">'+esc(word)+'</button>').join('')+'</div>':'')+
  field('chunkText','英文语块',card.text||'','maxlength="160" placeholder="如 make the most of"')+
  field('chunkHint','中文提示或使用情境',card.hint||'','maxlength="200" placeholder="如 充分利用某个机会"')+
@@ -2405,9 +2474,9 @@ function chunkForm(card={},back){
   $('chunkText').value=words.slice(a,z+1).join(' ').replace(/^[“"(]+|[,.!?”":;)]+$/g,'')
  })
  $('backCard').onclick=back||close
- if(fromLine)bindSuggestions(items,()=>chunkForm())
+ if(fromLine)bindSuggestions(items,()=>chunkForm({},back))
  if(editing)$('removeCard').onclick=()=>{
-  if(confirm('删除这个语块和它的复习记录吗？')&&saveCards(cards().filter(c=>c.id!==card.id)))bank()
+  if(confirm('删除这个语块和它的复习记录吗？')&&saveCards(cards().filter(c=>c.id!==card.id)))(back||bank)()
  }
  $('saveCard').onclick=()=>{
   const text=$('chunkText').value.trim().replace(/\s+/g,' '),hint=$('chunkHint').value.trim(),example=$('chunkExample').value.trim()
@@ -2415,23 +2484,22 @@ function chunkForm(card={},back){
   if(!hint)return tip('写下中文提示或情境，复习时用它回想英文。')
   const list=cards(),old=list.find(c=>c.id===card.id)
   if(editing&&!old)return tip('此条已被删除，请返回表达库。')
-  if(list.some(c=>c.id!==card.id&&normalizeChunk(c.text)===normalizeChunk(text)))return tip('这个语块已在表达库里。')
+  if(list.some(c=>c.id!==card.id&&articleKey(c)===(old?articleKey(old):lessonID())&&normalizeChunk(c.text)===normalizeChunk(text)))return tip('本篇已经收藏过这个语块。')
   const today=dayNumber()
-  const item=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),title:model.title,quote,line:fromLine?idx+1:null,stage:0,due:today+1,base:today}
+  const item=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),sourceID:lessonID(),title:model.title,quote,line:fromLine?idx+1:null,stage:0,due:today+1,base:today}
   Object.assign(item,{text,hint,example})
   if(!old)list.unshift(item)
   if(!saveCards(list))return
-  if(back)back()
+  if(back){back();if(!editing)tip('已加入表达库 · 明天首次复习')}
   else {close();tip('已加入表达库 · 明天首次复习')}
  }
 }
-function bank(){
+function bank(view={}){
  const list=cards(), n=list.filter(c=>c.due<=dayNumber()).length
- dialog('个人表达库','<div class="studioTitle row"><b>'+list.length+' 个语块 · 今日到期 '+n+'</b><button class="primary" id="review" '+(n?'':'disabled')+'>开始复习</button></div>'+
- '<p>按第 1、3、7、14、30 天复习，之后每 30 天巩固。只保存在本浏览器。</p>'+
- '<div class="row studioTitle"><button id="newCard" class="alt">＋ 添加语块</button>'+(list.length?'<button id="backupCards">导出备份</button>':'')+'<button id="readCards">导入备份</button><input id="cardsFile" hidden type="file" accept=".json"></div>'+
- (list.length?field('findCard','搜索','','type="search" placeholder="输入英文或中文"'):'')+
- '<div id="savedCards"></div>'+(list.length?'':'<p>播放时点「摘录语块」，或从本课推荐中选一个开始。</p><h3>本课推荐</h3>'+suggestions(practice().chunks)))
+ dialog('个人表达库','<div class="studioTitle row"><b>'+articleGroups(list).length+' 篇 · '+list.length+' 个语块</b><button class="primary" id="review" '+(n?'':'disabled')+'>复习到期 · '+n+'</button></div>'+
+ '<div class="row studioTitle" id="bankActions"><button id="newCard" class="alt">＋ 添加语块</button>'+(list.length?'<button id="backupCards">导出备份</button>':'')+'<button id="readCards">导入备份</button><input id="cardsFile" hidden type="file" accept=".json"></div>'+
+ (list.length?'<label class="field bankSearch"><input id="findCard" aria-label="搜索文章或语块" type="search" placeholder="搜索文章、英文语块或中文提示"></label>':'')+
+ '<div id="savedCards"></div>'+(list.length?'':'<p>播放时点「摘录语块」，或从本课推荐中选一个开始。</p><h3>本课推荐</h3>'+suggestions(practice().chunks))+'<details id="bankHelp"><summary>复习安排与数据保存</summary><p>按第 1、3、7、14、30 天复习，之后每 30 天巩固。数据只保存在本浏览器。可导出全部分组备份。</p></details>')
  $('newCard').onclick=()=>chunkForm({},bank)
  $('review').onclick=()=>review()
  if(!list.length)bindSuggestions(practice().chunks,bank)
@@ -2442,12 +2510,12 @@ function bank(){
    if(file.size>5000000)throw Error()
    const data=JSON.parse(await file.text())
    if(!Array.isArray(data)||data.some(c=>!c||typeof c.text!=='string'||typeof c.hint!=='string'||!c.hint.trim()||!Number.isInteger(c.due)||Math.abs(c.due)>100000||!Number.isInteger(c.stage)||c.stage<0||c.stage>5||!Number.isInteger(c.base)||Math.abs(c.base)>100000))throw Error()
-   const allCards=cards(),seen=new Set(allCards.map(c=>normalizeChunk(c.text))),before=allCards.length
+   const allCards=cards(),seen=new Set(allCards.map(articleCardKey)),before=allCards.length
    for(const c of data){
-    const key=normalizeChunk(c.text)
-    if(seen.has(key)||!key.includes(' '))continue
+    const key=articleCardKey(c)
+    if(seen.has(key)||!normalizeChunk(c.text).includes(' '))continue
     seen.add(key)
-    allCards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),text:c.text,hint:c.hint,example:String(c.example||''),title:String(c.title||''),quote:String(c.quote||''),line:Number(c.line)||null,stage:c.stage,due:c.due,base:c.base})
+    allCards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),text:c.text,hint:c.hint,sourceID:typeof c.sourceID==='string'?c.sourceID:'',example:String(c.example||''),title:String(c.title||''),quote:String(c.quote||''),line:Number(c.line)||null,stage:c.stage,due:c.due,base:c.base})
    }
    if(!$('savedCards'))return
    if(saveCards(allCards)){bank();tip('已合并 '+(allCards.length-before)+' 条，自动跳过重复语块。')}
@@ -2455,11 +2523,33 @@ function bank(){
  }
  if(!list.length)return
  $('backupCards').onclick=()=>download(new Blob([JSON.stringify(cards())],{type:'application/json'}),'Echo-chunks-'+dateText(dayNumber())+'.json')
+ const groups=articleGroups(list)
+ const expanded=new Set(view.expanded||[])
+ if(view.query)$('findCard').value=view.query
  function display(){
-  const q=normalizeChunk($('findCard').value)
-  $('savedCards').innerHTML=list.map((c,i)=>normalizeChunk([c.text,c.hint,c.example,c.title].join(' ')).includes(q)?
-   '<button class="chunkRow" data-card="'+i+'"><b>'+esc(c.text)+'</b><span>'+esc(c.hint)+'</span><small>'+(c.due<=dayNumber()?'今日复习':dateText(c.due)+' 复习')+' · '+esc(c.title)+(c.line?' · 第 '+esc(c.line)+' 句':'')+'</small></button>':'').join('')||'<p>没有匹配的语块。</p>'
-  all('[data-card]').forEach(b=>b.onclick=()=>chunkForm(list[+b.dataset.card],bank))
+  const query=$('findCard').value,q=normalizeChunk(query)
+  const restore=()=>bank({expanded,query})
+  $('savedCards').innerHTML=groups.map(({id,title,items},g)=>{
+   const allMatch=normalizeChunk(title).includes(q)
+   const matching=allMatch?items:items.filter(({c})=>normalizeChunk([c.text,c.hint,c.example,c.quote,c.title].join(' ')).includes(q))
+   if(!matching.length)return ''
+   const due=items.filter(({c})=>c.due<=dayNumber()).length
+   const date=/^20\d\d-\d\d-\d\d /.test(id)?id.slice(0,10):''
+   const label=[id===lessonID()?'当前内容':date,items.length+' 个语块',due?'待复习 '+due:'',matching.length===items.length?'':'匹配 '+matching.length+' 个'].filter(Boolean).map(v=>'<span>'+esc(v)+'</span>').join('')
+   return '<details class="articleFolder" data-folder="'+g+'" '+(q||expanded.has(id)?'open':'')+'><summary><span><b>'+esc(title)+'</b><small>'+label+'</small></span></summary>'+
+    (due?'<button class="alt folderReview" data-folder-review="'+g+'">复习本篇 · '+due+'</button>':'')+
+    matching.map(({c,i})=>'<button class="chunkRow" data-card="'+i+'"><b>'+esc(c.text)+'</b><span>'+esc(c.hint)+'</span><small>'+(c.due<=dayNumber()?'今日复习':dateText(c.due)+' 复习')+(c.line?' · 第 '+esc(c.line)+' 句':'')+'</small></button>').join('')+'</details>'
+  }).join('')||'<p>没有匹配的文章或语块。</p>'
+  all('[data-folder]').forEach(el=>el.ontoggle=()=>{
+   if(q||!el.isConnected)return
+   const id=groups[+el.dataset.folder].id
+   if(el.open)expanded.add(id);else expanded.delete(id)
+  })
+  all('[data-card]').forEach(b=>b.onclick=()=>{const c=list[+b.dataset.card];expanded.add(articleKey(c));chunkForm(c,restore)})
+  all('[data-folder-review]').forEach(b=>b.onclick=()=>{
+   const id=groups[+b.dataset.folderReview].id
+   expanded.add(id);review(id,restore)
+  })
  }
  $('findCard').oninput=display;display()
 }
@@ -2474,21 +2564,21 @@ function schedule(c,grade,today){
  }
  return c
 }
-function review(){
- const today=dayNumber(),queue=cards().filter(c=>c.due<=today).sort((a,b)=>a.due-b.due)
- if(!queue.length){bank();tip('今天的语块复习完成了。');return}
+function review(groupID=null,back=bank){
+ const today=dayNumber(),queue=cards().filter(c=>(groupID===null||articleKey(c)===groupID)&&c.due<=today).sort((a,b)=>a.due-b.due)
+ if(!queue.length){back();tip(groupID?'本篇到期的语块复习完成了。':'今天的语块复习完成了。');return}
  const c=queue[0]
- dialog('间隔复习','<div class="studioInfo">还剩 '+queue.length+' 个 · 先说出英文，再换个场景造句</div><h2 class="recall">'+esc(c.hint)+'</h2><button id="reveal" class="primary wide">查看语块</button><div id="answer"></div><button id="stopReview" class="wide">返回表达库</button>')
- $('stopReview').onclick=bank
+ dialog('间隔复习','<div class="studioInfo">'+esc(c.title||'未标明来源')+' · 还剩 '+queue.length+' 个 · 先说出英文，再换个场景造句</div><h2 class="recall">'+esc(c.hint)+'</h2><button id="reveal" class="primary wide">查看语块</button><div id="answer"></div><button id="stopReview" class="wide">返回表达库</button>')
+ $('stopReview').onclick=()=>back()
  $('reveal').onclick=()=>{
   $('reveal').hidden=true
   $('answer').innerHTML='<h2 class="recall">'+esc(c.text)+'</h2>'+(c.example?'<p>迁移例句 · '+esc(c.example)+'</p>':'')+(c.quote?'<p>来源原句 · '+esc(c.quote)+'</p>':'')+
   '<div class="grades">'+[['again','忘了'],['hard','有点难'],['good','会用了']].map(([k,label])=>'<button data-grade="'+k+'">'+label+'<small>'+(schedule({...c},k,today).due-today)+' 天后</small></button>').join('')+'</div>'
   all('[data-grade]').forEach(b=>b.onclick=()=>{
    const list=cards(),item=list.find(v=>v.id===c.id)
-   if(!item||item.due!==c.due)return review()
+   if(!item||item.due!==c.due)return review(groupID,back)
    schedule(item,b.dataset.grade,dayNumber())
-   if(saveCards(list))review()
+   if(saveCards(list))review(groupID,back)
   })
  }
 }
