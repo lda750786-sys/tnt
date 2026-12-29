@@ -983,7 +983,7 @@ function drawWave(){
  const x=clamp(pct*w,3,w-3);g.fillStyle=fill;g.fillRect(x-1,3,2,h-6);g.beginPath();g.arc(x,3,3,0,Math.PI*2);g.fill()
  byId('elapsed',stamp(now,true));byId('length',stamp(p.time,true))
  const pre=mode==='TNET'&&cfg.warm&&round<=3
- byId('note',speechPending?(picture?.check?'正在预载本句视频…':'正在准备声音…'):pre?'纯听热身 '+round+' / 3':talk||idle?(p.id==='MT'?'自己说 · ':p.id==='ET'?'同步说 · ':'停顿 · ')+(p.time-now).toFixed(1)+' s':(p.id==='N'?'中文':phase?(model.demo&&!model.edition)?'第二遍英文':'第二遍原声':(model.demo&&!model.edition)?'第一遍英文':'第一遍原声')+((model.demo&&!model.edition)||!p.clip?' · '+(spokenHint||'语音朗读'):''))
+ byId('note',speechPending?(reel?.state==='loading'&&videoWanted()?'正在缓存整段视频…':picture?.check?'正在同步画面…':'正在准备声音…'):pre?'纯听热身 '+round+' / 3':talk||idle?(p.id==='MT'?'自己说 · ':p.id==='ET'?'同步说 · ':'停顿 · ')+(p.time-now).toFixed(1)+' s':(p.id==='N'?'中文':phase?(model.demo&&!model.edition)?'第二遍英文':'第二遍原声':(model.demo&&!model.edition)?'第一遍英文':'第一遍原声')+((model.demo&&!model.edition)||!p.clip?' · '+(spokenHint||'语音朗读'):''))
  $('wave').setAttribute('aria-valuenow',Math.round(100*pct))
 }
 let lastWavePaint=-Infinity
@@ -1231,7 +1231,7 @@ function guide(){
  dialog('练习指南',
  '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
  '<h3>两个频道</h3><p>新闻英语练习原声，可在「新闻分类」中筛选文章、编辑分类或删除不想听的新闻。删除只对本浏览器生效，可从「已删除」恢复。日常对话使用设备英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。表达库按来源文章或对话分组，展开一篇可查看和复习其中的语块。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。点「新闻分类」可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
- '<h3>TNT　双语聆听</h3><p>新闻默认开启同步视频。每句先预载画面，中文讲解时保留画面并准备重播。网络较慢时，本遍先听原声，下一遍再尝试同步。点画面可暂停或继续。想节省流量可在上方关闭视频，视频加载失败仍可听音频。</p><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
+ '<h3>TNT　双语聆听</h3><p>新闻默认开启同步视频。打开新闻即在本页缓存整段视频。缓存完成后，切句和重听均使用同一份画面。切换文章或关闭视频会释放缓存。若来源不支持预载，将改用分段播放。中文讲解时保留画面并准备重播。点画面可暂停或继续。想节省流量可在上方关闭视频，视频加载失败仍可听音频。</p><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
  '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。常规播放不录音。点字幕下的「录音对比」可单独录一句，并自动按原声、我的录音的顺序回听。</p>'+
  '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。三篇预设新闻的原译文可选瑶瑶（女声）和康康（男声）。康康的轻快版缩短了长停顿，保留原音高。首次使用需联网加载配音。自定义译文可试用系统普通话，系统可能联网处理文字。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
@@ -1840,11 +1840,15 @@ function ensureSpeech(m,ctx){
 function startSpeech(p,id,done){
  const ctx=initAudio(),m=model
  speechPending=true
- if(videoWanted())preparePicture(p.clip,offset)
+ const cache=videoWanted()?cacheStory():null
+ if(cache&&cache.state!=='loading')preparePicture(p.clip,offset)
  ensureSpeech(m,ctx).then(async()=>{
   if(id!==token||!playing||model!==m)return
-  if(videoWanted()&&picture){
-   if(Math.abs(picture.target-p.clip.a-offset*cfg.speed)>.025)cuePicture(picture,p.clip.a+offset*cfg.speed)
+  if(videoWanted()&&reel?.state==='loading')await reel.done
+  if(id!==token||!playing||model!==m)return
+  if(videoWanted()&&!document.hidden){
+   if(!picture||picture.line!==idx)preparePicture(p.clip,offset)
+   if(picture&&Math.abs(picture.target-p.clip.a-offset*cfg.speed)>.025)cuePicture(picture,p.clip.a+offset*cfg.speed)
    await awaitPicture(picture,id,p.clip)
   }
   if(id!==token||!playing||model!==m)return
@@ -2914,6 +2918,263 @@ mount.querySelector('style').textContent+="\n.nButtons #pictureToggle{color:#456
 
 // The existing Web Audio clock and reviewed sentence boundaries are authoritative.
 // The muted video is requested only for the active news story, never for the whole feed.
+// Derive a video-only MP4 for one news story. Read ISO BMFF box headers and
+// the movie index first, so the media request can skip unrelated stories.
+async function storyMP4(ep,signal,progress){
+ const check=ok=>{if(!ok)throw Error('unsupported MP4 index')}
+ const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength)
+ const u32=(b,i)=>view(b).getUint32(i)
+ const s32=(b,i)=>view(b).getInt32(i)
+ const big=(b,i)=>{const n=Number(view(b).getBigUint64(i));check(Number.isSafeInteger(n));return n}
+ const tag=(b,i)=>String.fromCharCode(...b.subarray(i,i+4))
+ const sizeOf=(b,i)=>u32(b,i)===1?big(b,i+8):u32(b,i)
+ async function range(first,count,media=false){
+  check(Number.isSafeInteger(first)&&first>=0&&count>0&&count<64*1024*1024)
+  const r=await fetch(ep.video,{headers:{Range:'bytes='+first+'-'+(first+count-1)},credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal})
+  const cr=r.headers.get('content-range'),len=r.headers.get('content-length')
+  if(r.status!==206||cr&&!cr.startsWith('bytes '+first+'-'+(first+count-1)+'/')||len&&+len!==count){
+   await r.body?.cancel();throw Error('range unavailable')
+  }
+  const buf=new Uint8Array(count),reader=r.body.getReader()
+  let pos=0
+  try{
+   while(true){
+    const {value,done}=await reader.read()
+    if(done)break
+    check(pos+value.length<=buf.length)
+    buf.set(value,pos);pos+=value.length
+    if(media)progress(Math.min(99,Math.floor(pos*100/count)))
+   }
+   check(pos===count)
+   return buf
+  }finally{reader.releaseLock()}
+ }
+ let moov
+ for(let offset=0,i=0;i<20;i++){
+  const header=await range(offset,16),size=sizeOf(header,0),type=tag(header,4)
+  check(size>=8&&offset+size<2147483648)
+  if(type==='moov'){
+   check(size<12*1024*1024&&size>=16&&u32(header,0)!==1)
+   moov=await range(offset,size);break
+  }
+  check(type!=='moof')
+  offset+=size
+ }
+ check(moov&&tag(moov,4)==='moov')
+ function boxes(b,type){
+  const found=[]
+  for(let i=8;i<b.length;){
+   const n=u32(b,i)
+   check(n>=8&&i+n<=b.length)
+   if(tag(b,i+4)===type)found.push(b.subarray(i,i+n))
+   i+=n
+  }
+  return found
+ }
+ const box=(b,type)=>{const item=boxes(b,type)[0];check(item);return item}
+ const scale=b=>u32(b,b[8]?28:20)
+ check(!boxes(moov,'mvex').length)
+ const movie=box(moov,'mvhd'),movieScale=scale(movie)
+ const track=boxes(moov,'trak').find(t=>tag(box(box(t,'mdia'),'hdlr'),16)==='vide')
+ check(track&&movieScale)
+ const mdia=box(track,'mdia'),mdhd=box(mdia,'mdhd'),tkhd=box(track,'tkhd')
+ const minf=box(mdia,'minf'),table=box(minf,'stbl'),hz=scale(mdhd)
+ const sizes=box(table,'stsz'),chunks=boxes(table,'stco')[0]||box(table,'co64')
+ const stsc=box(table,'stsc'),stsd=box(table,'stsd')
+ check(hz&&u32(stsd,12)===1&&['avc1','avc3','hvc1','hev1','vp09','av01'].includes(tag(stsd,20)))
+ const n=u32(sizes,16),constant=u32(sizes,12)
+ check(n>0&&n<400000&&hz<=100000000)
+ // Map media decoding times back to the episode timeline, including edit
+ // lists and B-frame composition offsets. All calculations use integer ticks.
+ let shift=0
+ const edits=boxes(track,'edts')[0]
+ if(edits){
+  const list=box(edits,'elst'),wide=!!list[8],count=u32(list,12)
+  check(count<=2)
+  for(let i=0;i<count;i++){
+   const at=16+i*(wide?20:12)
+   const duration=wide?big(list,at):u32(list,at)
+   const media=wide?Number(view(list).getBigInt64(at+8)):s32(list,at+4)
+   check(u32(list,at+(wide?16:8))===65536)
+   if(media===-1)shift+=duration/movieScale
+   else{check(i===count-1&&media>=0);shift-=media/hz}
+  }
+ }
+ function expand(b){
+  const out=new Float64Array(n)
+  if(!b)return out
+  const count=u32(b,12);check(count<=n)
+  let cursor=0
+  for(let i=0;i<count;i++){
+   const run=u32(b,16+8*i),value=b[8]?s32(b,20+8*i):u32(b,20+8*i)
+   check(run&&cursor+run<=n)
+   out.fill(value,cursor,cursor+run);cursor+=run
+  }
+  check(cursor===n)
+  return out
+ }
+ const durations=expand(box(table,'stts')),ctts=boxes(table,'ctts')[0],composition=expand(ctts)
+ const dts=new Float64Array(n+1)
+ for(let i=0;i<n;i++){check(durations[i]>0);dts[i+1]=dts[i]+durations[i]}
+ const keys=boxes(table,'stss')[0],sync=new Set()
+ if(keys){
+  const count=u32(keys,12);check(count<=n)
+  for(let i=0;i<count;i++)sync.add(u32(keys,16+4*i)-1)
+ }
+ const pts=i=>(dts[i]+composition[i])/hz+shift
+ let start=-1,end=0
+ for(let i=0;i<n;i++){
+  if((!keys||sync.has(i))&&pts(i)<=ep.a+.0005)start=i
+  if(pts(i)<ep.b+.16)end=i+1
+ }
+ check(start>=0&&end>start&&ep.a-pts(start)<20&&ep.b-ep.a<=125&&end-start<20000)
+ const sampleSize=i=>constant||u32(sizes,20+4*i)
+ const count=u32(chunks,12),maps=u32(stsc,12),large=tag(chunks,4)==='co64'
+ check(count<=n&&maps&&maps<=count&&u32(stsc,16)===1)
+ let frame=0,map=0,bytes=0,finish=0
+ const runs=[],lengths=[]
+ for(let c=1;c<=count&&frame<end;c++){
+  if(map+1<maps&&u32(stsc,16+12*(map+1))===c)map++
+  const per=u32(stsc,20+map*12)
+  check(per&&frame+per<=n&&u32(stsc,24+map*12)===1)
+  let offset=large?big(chunks,16+8*(c-1)):u32(chunks,16+4*(c-1))
+  for(let j=0;j<per&&frame<end;j++,frame++){
+   const size=sampleSize(frame)
+   if(frame>=start){
+    check(size>0&&offset>=finish)
+    if(runs.length&&offset===finish)runs.at(-1).size+=size
+    else runs.push({offset,size})
+    lengths.push(size);bytes+=size;finish=offset+size
+   }
+   offset+=size
+  }
+ }
+ check(frame===end&&runs.length&&bytes<64*1024*1024)
+ const first=runs[0].offset
+ check(finish-first<64*1024*1024&&finish-first<bytes*2+1024*1024)
+ const duration=dts[end]-dts[start],trim=composition[start],origin=pts(start)
+ check(trim>=0&&duration>trim&&duration<4294967296&&origin+(duration-trim)/hz>=ep.b-.03)
+ const raw=await range(first,finish-first,true)
+ // Repack just the selected video samples into one contiguous chunk. No
+ // audio track is copied. The original timed English narration stays in Web Audio.
+ function ints(values){
+  const b=new Uint8Array(4*values.length),v=view(b)
+  values.forEach((x,i)=>v.setUint32(4*i,x))
+  return b
+ }
+ const textBytes=s=>new TextEncoder().encode(s)
+ function atom(type,...parts){
+  const bytes=new Uint8Array(8+parts.reduce((sum,p)=>sum+p.length,0))
+  view(bytes).setUint32(0,bytes.length);bytes.set(textBytes(type),4)
+  let pos=8
+  for(const part of parts){bytes.set(part,pos);pos+=part.length}
+  return bytes
+ }
+ function timing(type,values,flag){
+  const data=[flag,0]
+  for(let i=start;i<end;i++){
+   if(i>start&&values[i]===values[i-1])data[data.length-2]++
+   else{data.push(1,values[i]);data[1]++}
+  }
+  return atom(type,ints(data))
+ }
+ function retime(b,ticks){
+  const data=b.slice(),at=tag(b,4)==='tkhd'?28:24
+  if(data[8])view(data).setBigUint64(at+8,BigInt(ticks))
+  else view(data).setUint32(at,ticks)
+  return data
+ }
+ const ftyp=atom('ftyp',textBytes('isom'),ints([512]),textBytes('isomiso2mp41'))
+ const mediaHeader=ints([bytes+8,0x6d646174])
+ const tables=[stsd,timing('stts',durations,0)]
+ if(ctts)tables.push(timing('ctts',composition,ctts[8]<<24))
+ if(keys){
+  const selected=[...sync].filter(i=>i>=start&&i<end).map(i=>i-start+1)
+  tables.push(atom('stss',ints([0,selected.length,...selected])))
+ }
+ tables.push(atom('stsc',ints([0,1,1,end-start,1])),atom('stsz',ints([0,0,end-start,...lengths])),atom('stco',ints([0,1,ftyp.length+8])))
+ const len=Math.round((duration-trim)*movieScale/hz)
+ const edit=atom('edts',atom('elst',ints([0,1,len,trim,65536])))
+ const info=atom('minf',box(minf,'vmhd'),atom('dinf',atom('dref',ints([0,1]),atom('url ',ints([1])))),atom('stbl',...tables))
+ const media=atom('mdia',retime(mdhd,duration),box(mdia,'hdlr'),info)
+ const index=atom('moov',retime(movie,len),atom('trak',retime(tkhd,len),edit,media))
+ const parts=runs.map(r=>raw.subarray(r.offset-first,r.offset-first+r.size))
+ return {origin,file:new Blob([ftyp,mediaHeader,...parts,index],{type:'video/mp4'})}
+}
+
+// Keep just one selected story in memory. Each row reuses the same object URL.
+let reel=null
+function reelStatus(job,state,percent=0){
+ if(job!==reel)return
+ const box=$('reelStatus')
+ const message=state==='ready'?'整段已缓存':state==='stream'?'分段播放':state==='verify'?'正在准备画面':'正在缓存整段视频'
+ const value=state==='loading'?percent+'%':state==='stream'?'整段预载不可用':stamp(job.end-job.start)
+ if(box.dataset.state===state&&$('reelValue').textContent===value)return
+ box.dataset.state=state
+ byId('reelLabel',message);byId('reelValue',value)
+ $('reelProgress').value=percent
+ $('reelProgress').hidden=state!=='loading'
+ $('retryReel').hidden=state!=='stream'
+}
+function clearReel(){
+ const old=reel
+ reel=null
+ $('reelStatus').hidden=true
+ if(!old)return
+ old.controller.abort()
+ if(old.url)URL.revokeObjectURL(old.url)
+}
+function streamReel(job){
+ if(job!==reel)return
+ if(job.url)URL.revokeObjectURL(job.url)
+ job.url=null;job.origin=0;job.state='stream'
+ reelStatus(job,'stream')
+}
+function cacheStory(){
+ const ep=model.edition
+ if(!ep?.video||!videoOn||isRemoved(ep)||videoFailure===ep.stem){
+  if(reel)clearReel()
+  return null
+ }
+ if(reel&&reel.stem===ep.stem&&reel.video===ep.video){
+  $('reelStatus').hidden=!videoAvailable()
+  return reel
+ }
+ if(picture)dropVideo()
+ clearReel()
+ const controller=new AbortController()
+ const job=reel={stem:ep.stem,video:ep.video,controller,start:ep.a,end:ep.b,origin:0,url:null,state:'loading'}
+ $('reelStatus').hidden=!videoAvailable()
+ reelStatus(job,'loading')
+ const timeout=setTimeout(()=>controller.abort(),75000)
+ job.done=storyMP4(ep,controller.signal,n=>reelStatus(job,'loading',n)).then(clip=>{
+  if(reel!==job||controller.signal.aborted)throw Error('cancelled')
+  job.origin=clip.origin
+  job.url=URL.createObjectURL(clip.file)
+  job.state='local'
+  reelStatus(job,'verify')
+ }).catch(()=>{streamReel(job)}).finally(()=>{
+  clearTimeout(timeout)
+  if(reel===job&&job.url&&videoWanted()&&!playing&&!document.hidden){
+   preparePicture(cur(),step().id==='T'?offset:0)
+   pictureRender()
+  }
+ })
+ return job
+}
+function initReel(){
+ mount.querySelector('.art').insertAdjacentHTML('beforebegin','<div id="reelStatus" hidden><span id="reelLabel"></span><progress id="reelProgress" aria-label="整段视频缓存进度" max="100" value="0"></progress><span id="reelValue"></span><button id="retryReel" hidden>重试</button></div>')
+ $('retryReel').onclick=()=>{
+  const resume=playing
+  if(resume)halt()
+  dropVideo();clearReel();cacheStory()
+  if(resume)run()
+ }
+ window.addEventListener('pagehide',()=>{dropVideo();clearReel()})
+ window.addEventListener('pageshow',e=>{if(e.persisted)pictureRender()})
+}
+
+mount.querySelector('style').textContent+="\n#reelStatus{display:flex;align-items:center;gap:10px;padding:7px 15px;background:#f0f5ff;color:#335aa7;font-size:.81rem;font-weight:550;line-height:1.55}\n#reelStatus[data-state=ready]{background:#e8f7f2;color:#126c57}\n#reelStatus[data-state=stream]{background:#fff7eb;color:#865222}\n#reelProgress{height:6px;flex:1;min-width:32px;border:0;border-radius:12px;overflow:hidden;accent-color:#315df6}\n#reelProgress::-webkit-progress-bar{background:#d8e5f6}\n#reelProgress::-webkit-progress-value{background:#315df6;border-radius:10px}\n#reelValue{margin-left:auto;font-size:.8rem;font-variant-numeric:tabular-nums}\n#retryReel{font-size:.8rem;padding:3px 8px;color:#75400b;background:#fff}\n@media(max-width:370px){#reelStatus{font-size:.75rem;padding:6px 9px;gap:5px}#reelValue{font-size:.735rem}}\n"
 let videoOn=readOwn('picture:1',true)!==false
 let picture=null, videoFailure=null
 function videoAvailable(){
@@ -2962,6 +3223,13 @@ function dropVideo(){
 }
 function pictureError(player){
  if(picture!==player)return
+ if(player.local&&reel?.url){
+  const job=reel
+  dropVideo();streamReel(job)
+  if(videoWanted()&&!document.hidden)preparePicture(cur(),step().id==='T'?elapsed():0)
+  return
+ }
+ clearReel()
  videoFailure=player.stem
  dropVideo();videoButton()
  tip('视频暂时不可用，已切回纯音频。可点「重试视频」。',4800)
@@ -2969,6 +3237,7 @@ function pictureError(player){
 function showFilm(player){
  if(player!==picture||player.ready)return
  player.ready=true
+ if(player.local&&reel)reelStatus(reel,'ready',100)
  clearTimeout(player.watch)
  $('film').hidden=false
  mount.querySelector('.art').hidden=true
@@ -2979,13 +3248,15 @@ function cuePicture(p,seconds){
  p.target=seconds
  if(!v.readyState)return
  try{
-  if(seconds>=v.duration)throw Error()
-  if(Math.abs(v.currentTime-seconds)>.035)v.currentTime=seconds
+  const t=Math.max(0,seconds-p.origin)
+  if(t>=v.duration||p.local&&p.origin+v.duration<reel.end-.06)throw Error()
+  if(Math.abs(v.currentTime-t)>.022)v.currentTime=t
  }catch{pictureError(p)}
 }
 function preparePicture(clip,skip=0){
  if(!videoWanted()||document.hidden)return null
- const ep=model.edition
+ const ep=model.edition,job=cacheStory()
+ if(!job||job.state==='loading')return null
  const target=Math.min(clip.b-.01,clip.a+skip*cfg.speed)
  if(picture?.stem!==ep.stem)dropVideo()
  if(!picture){
@@ -2993,7 +3264,7 @@ function preparePicture(clip,skip=0){
   v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto'
   v.disablePictureInPicture=true;v.disableRemotePlayback=true
   v.setAttribute('aria-label','CNN 10 · '+ep.title)
-  const player=picture={v,stem:ep.stem,ready:false,runID:null,target}
+  const player=picture={v,stem:ep.stem,ready:false,runID:null,target,local:!!job.url,origin:job.origin}
   $('screenArea').prepend(v)
   v.addEventListener('error',()=>pictureError(player))
   v.addEventListener('volumechange',()=>{if(!v.muted)v.muted=true})
@@ -3002,7 +3273,7 @@ function preparePicture(clip,skip=0){
   })
   const ready=()=>{
    if(player!==picture||v.seeking||v.readyState<2)return
-   if(!player.ready&&Math.abs(v.currentTime-player.target)<.25)showFilm(player)
+   if(!player.ready&&Math.abs(v.currentTime+player.origin-player.target)<.25)showFilm(player)
    player.check?.()
   }
   for(const ev of ['loadeddata','seeked','canplay','canplaythrough','progress'])v.addEventListener(ev,ready)
@@ -3011,7 +3282,7 @@ function preparePicture(clip,skip=0){
   })
   player.watch=setTimeout(()=>pictureError(player),16000)
   // A deep link should start buffering at the requested line, not the first scene.
-  v.src=ep.video+'#t='+target.toFixed(3)+','+ep.b.toFixed(3)
+  v.src=job.url||ep.video+'#t='+target.toFixed(3)+','+ep.b.toFixed(3)
  }
  const p=picture
  if(p.line!==idx)$('heldFrame').hidden=true
@@ -3035,8 +3306,11 @@ function primeReplay(){
   cuePicture(p,cur().a)
  }catch{canvas.hidden=true}
 }
-function bufferedSentence(v,start,end){
- if(v.seeking||v.readyState<3||Math.abs(v.currentTime-start)>.13)return false
+function bufferedSentence(p,start,end){
+ const v=p.v
+ if(v.seeking||Math.abs(v.currentTime+p.origin-start)>.10)return false
+ if(p.local)return v.readyState>=2
+ if(v.readyState<3)return false
  const ranges=v.buffered
  for(let i=0;i<ranges.length;i++){
   if(ranges.start(i)<=start+.04&&ranges.end(i)>=end-.04)return true
@@ -3068,7 +3342,7 @@ function awaitPicture(p,id,clip){
   }
   const check=()=>{
    if(!valid())return finish(false)
-   if(starting||settled||!bufferedSentence(v,p.target,clip.b))return
+   if(starting||settled||!bufferedSentence(p,p.target,clip.b))return
    starting=true
    p.runID=id
    try{
@@ -3088,7 +3362,7 @@ function awaitPicture(p,id,clip){
   p.check=check
   const poll=setInterval(check,100)
   const deadline=setTimeout(()=>finish(false),first?7000:3000)
-  pictureStatus('正在准备本句…')
+  pictureStatus('正在同步画面…')
   check()
  })
 }
@@ -3097,19 +3371,23 @@ function followSpeech(){
  if(!p||p.runID!==token||!playing||!source||speechPending||document.hidden)return
  const v=p.v,clip=step().clip
  if(!clip||step().id!=='T')return
- const now=clip.a+elapsed()*cfg.speed
- if(now>=clip.b-.012||v.currentTime>=clip.b-.012){freezeVideo();return}
+ // Compare visual time with audible time, accounting for output latency.
+ const latency=Number.isFinite(audio.outputLatency)?clamp(audio.outputLatency,0,.18):0
+ const now=clip.a+Math.max(0,elapsed()-latency)*cfg.speed
+ const frameTime=p.origin+v.currentTime
+ if(now>=clip.b-.012||frameTime>=clip.b-.012){freezeVideo();return}
  // A short decoder stall is preferable to a seek loop. Nudge the rate at most
  // once per second, or keep the frame still until the next pass if far behind.
  const t=performance.now()
- if(t-p.lastCheck<500)return
+ if(t-p.lastCheck<(p.local?230:500))return
  p.lastCheck=t
- const gap=now-v.currentTime
+ const gap=now-frameTime
  if(Math.abs(gap)>.5||v.ended){
   freezeVideo();pictureStatus('本遍先听原声');return
  }
- if(t-p.lastRateChange<1000||v.readyState<3||v.seeking)return
- const rate=cfg.speed*(Math.abs(gap)<.085?1:gap>0?1.045:.955)
+ if(t-p.lastRateChange<(p.local?550:1000)||v.readyState<3||v.seeking)return
+ const tolerance=p.local ? .055 : .085
+ const rate=cfg.speed*(Math.abs(gap)<tolerance?1:1+clamp(gap*.48,-.055,.055))
  if(Math.abs(rate-v.playbackRate)>.01){
   try{v.playbackRate=rate}catch{}
   p.lastRateChange=t
@@ -3130,7 +3408,7 @@ function resumePicture(){
  const p=preparePicture(cur(),english?elapsed():0)
  if(!p||!playing||!english||speechPending||!source)return
  // Joining an already playing line is safe only with a warm buffer.
- if(!bufferedSentence(p.v,p.target,cur().b)){
+ if(!bufferedSentence(p,p.target,cur().b)){
   pictureStatus('下一遍同步视频');return
  }
  const id=token
@@ -3140,6 +3418,7 @@ function pictureRender(){
  if(videoFailure&&videoFailure!==model.edition?.stem)videoFailure=null
  if(picture&&(!videoWanted()||picture.stem!==model.edition?.stem))dropVideo()
  videoButton()
+ cacheStory()
  if(!picture)return
  if(picture.line!==idx)preparePicture(cur(),0)
  if(!picture)return
@@ -3170,10 +3449,10 @@ function initPicture(){
    resumePicture()
   }
  })
- window.addEventListener('pagehide',dropVideo)
+
 }
 
-initStudio();initPicture();bind();observeVoices();bootNews();landscape()
+initStudio();initPicture();initReel();bind();observeVoices();bootNews();landscape()
 
 
 })()</script><script>
