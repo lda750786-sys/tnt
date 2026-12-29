@@ -1733,6 +1733,26 @@ async function speechTrack(ep,ctx){
  return {buffer,origin}
 }
 
+// Validated speech boundaries are in seconds of the original programme.
+// Apply them only to the matching caption layout, before slicing the audio.
+const reviewedSpeechCuts=[{"layout":[32.299,36.615,38.52,45.25,48.56,53.259,56.939,60.99,65.76,71.01,76.91,83.64,88.55,92.35,97.97,102.11],"cuts":[36.556,38.748,45.436,49.166,53.126,56.728,60.954,65.696,71.168,76.874,83.59,88.518,92.282,97.914],"end":101.71},{"layout":[25.885,32.119,35.4,42.103,46.865,53.035,59.345,64.5,72.533,78.739,83.062,92.11],"cuts":[31.998,35.172,42.386,47.464,53.12,59.448,64.18,72.27,78.56,82.922],"end":91.71},{"layout":[26.799,33.539,38.919,42.159,46.25,49.684,57.675,62.213,68.168,75.699,79.352,83.68,89.599,97.239,106.43],"cuts":[33.466,38.784,41.868,46.26,50.236,58.032,62.222,68.05,75.216,79.332,83.866,89.446,97.084],"end":107.05}]
+function useSpeechCuts(rows,cuts){
+ if(!Array.isArray(cuts)||cuts.length!==rows.length-1||!cuts.length)return false
+ const ticks=[rows[0].a,...cuts,rows.at(-1).b]
+ if(!ticks.every((t,i)=>Number.isFinite(t)&&(!i||t-ticks[i-1]>=.55)&&
+     (i===rows.length||Math.abs(t-rows[i].a)<=1.6)))return false
+ for(let i=1;i<rows.length;i++)rows[i-1].b=rows[i].a=ticks[i]
+ return true
+}
+function pinnedSpeech(rows,edition){
+ if(!edition)return false
+ if(edition.xnc&&edition.cuts&&useSpeechCuts(rows,edition.cuts))return true
+ const slot=seedNames.indexOf(edition.stem),known=reviewedSpeechCuts[slot]
+ if(!known||known.layout.length!==rows.length+1||known.layout.at(-1)!==edition.b)return false
+ if(!rows.every((r,i)=>r.a===known.layout[i]&&r.b===known.layout[i+1]))return false
+ return useSpeechCuts(rows,known.cuts)
+}
+
 // Prefer quiet points close to the caption boundary. The story start and end
 // never move and neighboring practice segments always meet at one sample.
 function alignRows(rows,track){
@@ -1766,13 +1786,19 @@ function saveStory(){
 }
 function openStory(story){
  const saved=readOwn(storyKey(story)),rows=story.rows.map((r,i)=>({...r,fav:!!saved?.favorites?.[i],zh:typeof saved?.zh?.[i]==='string'&&(!story.xnc||saved.zh[i].trim())?saved.zh[i]:r.zh}))
- const m={title:story.title,demo:true,rows,tracks:[],stride:1,edition:story,cut:{...cutDefaults}}
+ const m={title:story.title,demo:true,rows,tracks:[],stride:1,edition:story,cut:{...cutDefaults},timed:pinnedSpeech(rows,story)}
+ const end=m.timed&&reviewedSpeechCuts[seedNames.indexOf(story.stem)]?.end
+ if(end&&Math.abs(end-story.b)<1&&end>rows.at(-1).a+.55){
+  rows.at(-1).b=end
+  m.edition={...story,b:end}
+ }
  useModel(m,['TNT','TNET','TMTT'].includes(saved?.mode)?saved.mode:'TNT',Number.isInteger(saved?.idx)?saved.idx:0)
 }
 function ensureSpeech(m,ctx){
  if(m.tracks[0])return Promise.resolve(m.tracks[0])
  if(!m.pending)m.pending=speechTrack(m.edition,ctx).then(t=>{
-  alignRows(m.rows,t);m.tracks[0]=t
+  if(!m.timed&&!pinnedSpeech(m.rows,m.edition))alignRows(m.rows,t)
+  m.tracks[0]=t
   if(model===m){peakCache=null;renderList(false);drawWave()}
   return t
  }).finally(()=>{m.pending=null})
@@ -1897,6 +1923,7 @@ async function matchDaily(story,entry){
  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(src))
  if(Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')!==entry.signature)return false
  story.rows.forEach((r,i)=>r.zh=entry.zh[i])
+ if(Array.isArray(entry.cuts))story.cuts=entry.cuts.slice()
  story.title=entry.title;story.xnc=true
  return true
 }
@@ -1906,6 +1933,7 @@ async function attachDaily(stories,index){
   if(!await matchDaily(s,index[s.date]).catch(()=>false))continue
   if(model?.edition?.stem!==s.stem||model.rows.length!==s.rows.length)continue
   model.edition=s;model.title=s.title
+  if(!playing&&!job&&!model.tracks[0])model.timed=pinnedSpeech(model.rows,s)
   model.rows.forEach((r,i)=>{if(!r.zh&&r.en===s.rows[i].en)r.zh=s.rows[i].zh})
   if(!playing&&!job){
    if(mode==='TMTT'&&!touched&&!readOwn(storyKey(s))?.mode)mode='TNT'
@@ -1956,6 +1984,10 @@ function bootNews(){
  $('myTopics').onclick=()=>openMine(false)
  for(const ev of ['pointerdown','keydown','drop','input','click'])host.addEventListener(ev,()=>{touched=true},{capture:true,once:true})
  openStory(bookshelf[0])
+ if(location.protocol==='https:'){
+  const query=new URLSearchParams(location.search),line=Number(query.get('line'))
+  if(query.get('lesson')===bookshelf[0].date&&Number.isInteger(line)&&line>0&&line<=model.rows.length){touched=true;reset(line-1)}
+ }
  if(location.protocol==='https:'&&new URLSearchParams(location.search).get('listen')==='xnc'){touched=true;trialNews()}
  const sync=auto=>{loadSeed();refreshNews(auto)}
  sync(true)
