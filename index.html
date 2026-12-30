@@ -733,7 +733,8 @@ function observeVoices(){
 function msNow(){return performance.now()/1000}
 function elapsed(){
  if(!playing)return offset
- if(speechPending)return 0
+ if(speechPending)return base
+ if(picture?.nativeID===token)return clamp((picture.origin+picture.v.currentTime-step().clip.a)/cfg.speed,base,step().time)
  return Math.min(step().time,base+Math.max(0,(source?audio.currentTime:msNow())-begin))
 }
 function kill(){
@@ -1849,7 +1850,13 @@ function startSpeech(p,id,done){
   if(videoWanted()&&!document.hidden){
    if(!picture||picture.line!==idx)preparePicture(p.clip,offset)
    if(picture&&Math.abs(picture.target-p.clip.a-offset*cfg.speed)>.025)cuePicture(picture,p.clip.a+offset*cfg.speed)
-   await awaitPicture(picture,id,p.clip)
+   const player=picture
+   const ready=await awaitPicture(player,id,p.clip)
+   if(ready&&player===picture&&player.nativeID===id&&id===token&&playing){
+    speechPending=false
+    playOriginal(player,p.clip,id,done)
+    return
+   }
   }
   if(id!==token||!playing||model!==m)return
   speechPending=false;begin=ctx.currentTime
@@ -2916,10 +2923,8 @@ function compareDialog(){
 
 mount.querySelector('style').textContent+="\n.nButtons #pictureToggle{color:#45617b;background:#f1f5fa;gap:5px}\n.nButtons #pictureToggle[aria-pressed=true]{background:#e5f5f0;color:#096c5c}\n#film{background:#0c1424;color:white}\n#filmBar,#filmInfo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px}\n#filmBar{height:37px;background:#162337;font-size:.9rem}\n#filmTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}\n#expandFilm{font-size:.8rem;background:#293d58;color:white;padding:5px 11px;flex:none}\n#expandFilm:hover{background:#3d5270}\n#screenArea{display:flex;justify-content:center;cursor:pointer;background:#070e1b}\n#screenArea video{width:100%;aspect-ratio:16/9;max-height:clamp(206px,32vh,354px);object-fit:contain;display:block;pointer-events:none}\n.largeFilm #screenArea video{max-height:none}\n#filmInfo{height:28px;font-size:.78rem;color:#c7d8ed;font-variant-numeric:tabular-nums}\n#pictureStatus{color:#9ce9d6}\n.deck.showFilm .mainpart{padding-block:8px 13px}\n.deck.showFilm .modes{height:47px}\n.deck.showFilm .lines{min-height:82px}\n.deck.showFilm .sentenceTools{margin-bottom:10px}\n.deck.showFilm .wavebox,.deck.showFilm .controls{margin-top:8px}\n.deck.showFilm #wave{height:38px}\n@media(max-width:790px){\n #screenArea video{max-height:none}\n #expandFilm{display:none}\n #filmBar{height:32px;font-size:.85rem}\n #filmInfo{height:26px;font-size:.74rem}\n .deck.showFilm .lines{min-height:80px;padding-block:7px}\n}\n@media(max-width:560px){\n .nButtons #pictureToggle svg{display:none}\n .nButtons #pictureToggle{padding-inline:7px}\n .newsBar:has(#pictureToggle:not([hidden])) .nMeta{display:flex;flex-direction:column;align-items:flex-start}\n .newsBar:has(#pictureToggle:not([hidden])) #newsStatus{display:none}\n}\n@media(max-width:370px){\n .newsBar:has(#pictureToggle:not([hidden])) .nButtons button{padding:8px 5px;font-size:.765rem}\n .newsBar:has(#pictureToggle:not([hidden])) .nMeta #newsDate{display:none}\n}\n\n.deck.showFilm .mainpart{display:flex;flex-direction:column}\n.deck.showFilm .controls{order:1;margin:0 0 10px}\n.deck.showFilm #phases{order:2}\n.deck.showFilm .wavebox{order:3}\n.deck.showFilm .sentenceTools{order:4;margin:8px 0 0}\n.deck.showFilm .lines{min-width:0}\n#filmBar button{padding:4px 9px}\n#screenArea{position:relative}\n#film.pausedFrame #screenArea:after{content:\"\";position:absolute;width:34px;height:34px;left:12px;bottom:10px;border-radius:50%;background:#09182ec9 url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z' fill='white'/%3E%3C/svg%3E\") no-repeat center/18px;pointer-events:none}\n@media(max-width:370px){.nButtons #pictureToggle{letter-spacing:-.4px}}\n"
 
-// The existing Web Audio clock and reviewed sentence boundaries are authoritative.
-// The muted video is requested only for the active news story, never for the whole feed.
-// Derive a video-only MP4 for one news story. Read ISO BMFF box headers and
-// the movie index first, so the media request can skip unrelated stories.
+// Keep the original picture and AAC timestamps on one native playback clock.
+// Fetch only the selected story and its decoding preroll.
 async function storyMP4(ep,signal,progress){
  const check=ok=>{if(!ok)throw Error('unsupported MP4 index')}
  const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength)
@@ -2975,88 +2980,116 @@ async function storyMP4(ep,signal,progress){
  const scale=b=>u32(b,b[8]?28:20)
  check(!boxes(moov,'mvex').length)
  const movie=box(moov,'mvhd'),movieScale=scale(movie)
- const track=boxes(moov,'trak').find(t=>tag(box(box(t,'mdia'),'hdlr'),16)==='vide')
- check(track&&movieScale)
- const mdia=box(track,'mdia'),mdhd=box(mdia,'mdhd'),tkhd=box(track,'tkhd')
- const minf=box(mdia,'minf'),table=box(minf,'stbl'),hz=scale(mdhd)
- const sizes=box(table,'stsz'),chunks=boxes(table,'stco')[0]||box(table,'co64')
- const stsc=box(table,'stsc'),stsd=box(table,'stsd')
- check(hz&&u32(stsd,12)===1&&['avc1','avc3','hvc1','hev1','vp09','av01'].includes(tag(stsd,20)))
- const n=u32(sizes,16),constant=u32(sizes,12)
- check(n>0&&n<400000&&hz<=100000000)
- // Map media decoding times back to the episode timeline, including edit
- // lists and B-frame composition offsets. All calculations use integer ticks.
- let shift=0
- const edits=boxes(track,'edts')[0]
- if(edits){
-  const list=box(edits,'elst'),wide=!!list[8],count=u32(list,12)
-  check(count<=2)
-  for(let i=0;i<count;i++){
-   const at=16+i*(wide?20:12)
-   const duration=wide?big(list,at):u32(list,at)
-   const media=wide?Number(view(list).getBigInt64(at+8)):s32(list,at+4)
-   check(u32(list,at+(wide?16:8))===65536)
-   if(media===-1)shift+=duration/movieScale
-   else{check(i===count-1&&media>=0);shift-=media/hz}
-  }
- }
- function expand(b){
-  const out=new Float64Array(n)
-  if(!b)return out
-  const count=u32(b,12);check(count<=n)
-  let cursor=0
-  for(let i=0;i<count;i++){
-   const run=u32(b,16+8*i),value=b[8]?s32(b,20+8*i):u32(b,20+8*i)
-   check(run&&cursor+run<=n)
-   out.fill(value,cursor,cursor+run);cursor+=run
-  }
-  check(cursor===n)
-  return out
- }
- const durations=expand(box(table,'stts')),ctts=boxes(table,'ctts')[0],composition=expand(ctts)
- const dts=new Float64Array(n+1)
- for(let i=0;i<n;i++){check(durations[i]>0);dts[i+1]=dts[i]+durations[i]}
- const keys=boxes(table,'stss')[0],sync=new Set()
- if(keys){
-  const count=u32(keys,12);check(count<=n)
-  for(let i=0;i<count;i++)sync.add(u32(keys,16+4*i)-1)
- }
- const pts=i=>(dts[i]+composition[i])/hz+shift
- let start=-1,end=0
- for(let i=0;i<n;i++){
-  if((!keys||sync.has(i))&&pts(i)<=ep.a+.0005)start=i
-  if(pts(i)<ep.b+.16)end=i+1
- }
- check(start>=0&&end>start&&ep.a-pts(start)<20&&ep.b-ep.a<=125&&end-start<20000)
- const sampleSize=i=>constant||u32(sizes,20+4*i)
- const count=u32(chunks,12),maps=u32(stsc,12),large=tag(chunks,4)==='co64'
- check(count<=n&&maps&&maps<=count&&u32(stsc,16)===1)
- let frame=0,map=0,bytes=0,finish=0
- const runs=[],lengths=[]
- for(let c=1;c<=count&&frame<end;c++){
-  if(map+1<maps&&u32(stsc,16+12*(map+1))===c)map++
-  const per=u32(stsc,20+map*12)
-  check(per&&frame+per<=n&&u32(stsc,24+map*12)===1)
-  let offset=large?big(chunks,16+8*(c-1)):u32(chunks,16+4*(c-1))
-  for(let j=0;j<per&&frame<end;j++,frame++){
-   const size=sampleSize(frame)
-   if(frame>=start){
-    check(size>0&&offset>=finish)
-    if(runs.length&&offset===finish)runs.at(-1).size+=size
-    else runs.push({offset,size})
-    lengths.push(size);bytes+=size;finish=offset+size
+ const findTrack=kind=>boxes(moov,'trak').find(t=>tag(box(box(t,'mdia'),'hdlr'),16)===kind)
+ function selectTrack(track,sound,from){
+  check(track&&movieScale)
+  const mdia=box(track,'mdia'),mdhd=box(mdia,'mdhd'),tkhd=box(track,'tkhd')
+  const minf=box(mdia,'minf'),table=box(minf,'stbl'),hz=scale(mdhd)
+  const sizes=box(table,'stsz'),chunks=boxes(table,'stco')[0]||box(table,'co64')
+  const stsc=box(table,'stsc'),stsd=box(table,'stsd')
+  check(hz&&u32(stsd,12)===1&&(sound?['mp4a']:['avc1','avc3','hvc1','hev1','vp09','av01']).includes(tag(stsd,20)))
+  const n=u32(sizes,16),constant=u32(sizes,12)
+  check(n>0&&n<400000&&hz<=100000000)
+  // Map media decoding times back to the episode timeline, including edit
+  // lists and B-frame composition offsets. All calculations use integer ticks.
+  let shift=0
+  const edits=boxes(track,'edts')[0]
+  if(edits){
+   const list=box(edits,'elst'),wide=!!list[8],count=u32(list,12)
+   check(count<=2)
+   for(let i=0;i<count;i++){
+    const at=16+i*(wide?20:12)
+    const duration=wide?big(list,at):u32(list,at)
+    const media=wide?Number(view(list).getBigInt64(at+8)):s32(list,at+4)
+    check(u32(list,at+(wide?16:8))===65536)
+    if(media===-1)shift+=duration/movieScale
+    else{check(i===count-1&&media>=0);shift-=media/hz}
    }
-   offset+=size
   }
+  function expand(b){
+   const out=new Float64Array(n)
+   if(!b)return out
+   const count=u32(b,12);check(count<=n)
+   let cursor=0
+   for(let i=0;i<count;i++){
+    const run=u32(b,16+8*i),value=b[8]?s32(b,20+8*i):u32(b,20+8*i)
+    check(run&&cursor+run<=n)
+    out.fill(value,cursor,cursor+run);cursor+=run
+   }
+   check(cursor===n)
+   return out
+  }
+  const durations=expand(box(table,'stts')),ctts=boxes(table,'ctts')[0],composition=expand(ctts)
+  const dts=new Float64Array(n+1)
+  for(let i=0;i<n;i++){check(durations[i]>0);dts[i+1]=dts[i]+durations[i]}
+  const keys=boxes(table,'stss')[0],sync=new Set()
+  if(keys){
+   const count=u32(keys,12);check(count<=n)
+   for(let i=0;i<count;i++)sync.add(u32(keys,16+4*i)-1)
+  }
+  const pts=i=>(dts[i]+composition[i])/hz+shift
+  let start=-1,end=0
+  for(let i=0;i<n;i++){
+   if((!keys||sync.has(i))&&pts(i)<=from+.000001)start=i
+   if(pts(i)<ep.b+.16)end=i+1
+  }
+  if(sound){
+   check(!ctts&&!keys)
+   // Give the AAC decoder two frames of preroll, trimmed by the edit list.
+   start=Math.max(0,start-2)
+   check(pts(start)<=from+.00001&&from-pts(start)<.5)
+  }
+  check(start>=0&&end>start&&ep.a-pts(start)<21&&ep.b-ep.a<=125&&end-start<20000)
+  const sampleSize=i=>constant||u32(sizes,20+4*i)
+  const count=u32(chunks,12),maps=u32(stsc,12),large=tag(chunks,4)==='co64'
+  check(count<=n&&maps&&maps<=count&&u32(stsc,16)===1)
+  let frame=0,map=0,bytes=0,finish=0
+  const runs=[],lengths=[]
+  for(let c=1;c<=count&&frame<end;c++){
+   if(map+1<maps&&u32(stsc,16+12*(map+1))===c)map++
+   const per=u32(stsc,20+map*12)
+   check(per&&frame+per<=n&&u32(stsc,24+map*12)===1)
+   let offset=large?big(chunks,16+8*(c-1)):u32(chunks,16+4*(c-1))
+   for(let j=0;j<per&&frame<end;j++,frame++){
+    const size=sampleSize(frame)
+    if(frame>=start){
+     check(size>0&&offset>=finish)
+     if(runs.length&&offset===finish)runs.at(-1).size+=size
+     else runs.push({offset,size})
+     lengths.push(size);bytes+=size;finish=offset+size
+    }
+    offset+=size
+   }
+  }
+  check(frame===end&&runs.length&&bytes<64*1024*1024)
+  const first=runs[0].offset
+  const duration=dts[end]-dts[start],origin=sound?from:pts(start)
+  const trim=sound?Math.max(0,Math.round((from-pts(start))*hz)):composition[start]
+  check(trim>=0&&duration>trim&&duration<4294967296&&origin+(duration-trim)/hz>=ep.b-.03)
+  const len=Math.round((duration-trim)*movieScale/hz)
+  const header=box(minf,sound?'smhd':'vmhd')
+  function build(position){
+   function timing(type,values,flag){
+    const data=[flag,0]
+    for(let i=start;i<end;i++){
+     if(i>start&&values[i]===values[i-1])data[data.length-2]++
+     else{data.push(1,values[i]);data[1]++}
+    }
+    return atom(type,ints(data))
+   }
+   const tables=[stsd,timing('stts',durations,0)]
+   if(ctts)tables.push(timing('ctts',composition,ctts[8]<<24))
+   if(keys){
+    const selected=[...sync].filter(i=>i>=start&&i<end).map(i=>i-start+1)
+    tables.push(atom('stss',ints([0,selected.length,...selected])))
+   }
+   tables.push(atom('stsc',ints([0,1,1,end-start,1])),atom('stsz',ints([0,0,end-start,...lengths])),atom('stco',ints([0,1,position])))
+   const edit=atom('edts',atom('elst',ints([0,1,len,trim,65536])))
+   const info=atom('minf',header,atom('dinf',atom('dref',ints([0,1]),atom('url ',ints([1])))),atom('stbl',...tables))
+   return atom('trak',retime(tkhd,len),edit,atom('mdia',retime(mdhd,duration),box(mdia,'hdlr'),info))
+  }
+  return {first,finish,origin,bytes,runs,len,build}
  }
- check(frame===end&&runs.length&&bytes<64*1024*1024)
- const first=runs[0].offset
- check(finish-first<64*1024*1024&&finish-first<bytes*2+1024*1024)
- const duration=dts[end]-dts[start],trim=composition[start],origin=pts(start)
- check(trim>=0&&duration>trim&&duration<4294967296&&origin+(duration-trim)/hz>=ep.b-.03)
- const raw=await range(first,finish-first,true)
- // Repack just the selected video samples into one contiguous chunk. No
- // audio track is copied. The original timed English narration stays in Web Audio.
  function ints(values){
   const b=new Uint8Array(4*values.length),v=view(b)
   values.forEach((x,i)=>v.setUint32(4*i,x))
@@ -3070,14 +3103,6 @@ async function storyMP4(ep,signal,progress){
   for(const part of parts){bytes.set(part,pos);pos+=part.length}
   return bytes
  }
- function timing(type,values,flag){
-  const data=[flag,0]
-  for(let i=start;i<end;i++){
-   if(i>start&&values[i]===values[i-1])data[data.length-2]++
-   else{data.push(1,values[i]);data[1]++}
-  }
-  return atom(type,ints(data))
- }
  function retime(b,ticks){
   const data=b.slice(),at=tag(b,4)==='tkhd'?28:24
   if(data[8])view(data).setBigUint64(at+8,BigInt(ticks))
@@ -3085,21 +3110,29 @@ async function storyMP4(ep,signal,progress){
   return data
  }
  const ftyp=atom('ftyp',textBytes('isom'),ints([512]),textBytes('isomiso2mp41'))
- const mediaHeader=ints([bytes+8,0x6d646174])
- const tables=[stsd,timing('stts',durations,0)]
- if(ctts)tables.push(timing('ctts',composition,ctts[8]<<24))
- if(keys){
-  const selected=[...sync].filter(i=>i>=start&&i<end).map(i=>i-start+1)
-  tables.push(atom('stss',ints([0,selected.length,...selected])))
+ const video=selectTrack(findTrack('vide'),false,ep.a)
+ const tracks=[video]
+ if(document.createElement('video').canPlayType('video/mp4; codecs="mp4a.40.2"')){
+  try{
+   const sound=selectTrack(findTrack('soun'),true,video.origin)
+   const span=Math.max(video.finish,sound.finish)-Math.min(video.first,sound.first)
+   if(span<64*1024*1024&&span<(video.bytes+sound.bytes)*2+1024*1024)tracks.push(sound)
+  }catch{} // Unsupported audio layout can still use the MP3.
  }
- tables.push(atom('stsc',ints([0,1,1,end-start,1])),atom('stsz',ints([0,0,end-start,...lengths])),atom('stco',ints([0,1,ftyp.length+8])))
- const len=Math.round((duration-trim)*movieScale/hz)
- const edit=atom('edts',atom('elst',ints([0,1,len,trim,65536])))
- const info=atom('minf',box(minf,'vmhd'),atom('dinf',atom('dref',ints([0,1]),atom('url ',ints([1])))),atom('stbl',...tables))
- const media=atom('mdia',retime(mdhd,duration),box(mdia,'hdlr'),info)
- const index=atom('moov',retime(movie,len),atom('trak',retime(tkhd,len),edit,media))
- const parts=runs.map(r=>raw.subarray(r.offset-first,r.offset-first+r.size))
- return {origin,file:new Blob([ftyp,mediaHeader,...parts,index],{type:'video/mp4'})}
+ const first=Math.min(...tracks.map(t=>t.first)),finish=Math.max(...tracks.map(t=>t.finish))
+ const bytes=tracks.reduce((sum,t)=>sum+t.bytes,0)
+ check(finish-first<bytes*2+1024*1024&&bytes<64*1024*1024)
+ const raw=await range(first,finish-first,true)
+ const parts=[ftyp,ints([bytes+8,0x6d646174])]
+ let pos=ftyp.length+8
+ const indexes=tracks.map(t=>{
+  const index=t.build(pos)
+  for(const r of t.runs)parts.push(raw.subarray(r.offset-first,r.offset-first+r.size))
+  pos+=t.bytes
+  return index
+ })
+ parts.push(atom('moov',retime(movie,Math.max(...tracks.map(t=>t.len))),...indexes))
+ return {origin:video.origin,withAudio:tracks.length===2,file:new Blob(parts,{type:'video/mp4'})}
 }
 
 // Keep just one selected story in memory. Each row reuses the same object URL.
@@ -3127,7 +3160,7 @@ function clearReel(){
 function streamReel(job){
  if(job!==reel)return
  if(job.url)URL.revokeObjectURL(job.url)
- job.url=null;job.origin=0;job.state='stream'
+ job.url=null;job.origin=0;job.withAudio=false;job.state='stream'
  reelStatus(job,'stream')
 }
 function cacheStory(){
@@ -3149,7 +3182,7 @@ function cacheStory(){
  const timeout=setTimeout(()=>controller.abort(),75000)
  job.done=storyMP4(ep,controller.signal,n=>reelStatus(job,'loading',n)).then(clip=>{
   if(reel!==job||controller.signal.aborted)throw Error('cancelled')
-  job.origin=clip.origin
+  job.origin=clip.origin;job.withAudio=clip.withAudio
   job.url=URL.createObjectURL(clip.file)
   job.state='local'
   reelStatus(job,'verify')
@@ -3201,7 +3234,7 @@ function pictureStatus(msg){
 function freezeVideo(){
  const p=picture
  if(!p)return
- p.runID=null
+ p.runID=null;p.nativeID=null
  p.cancel?.()
  clearTimeout(p.stopTimer)
  p.v.pause()
@@ -3223,15 +3256,19 @@ function dropVideo(){
 }
 function pictureError(player){
  if(picture!==player)return
+ const resume=playing&&player.nativeID===token&&!speechPending
+ if(resume)halt()
  if(player.local&&reel?.url){
   const job=reel
   dropVideo();streamReel(job)
   if(videoWanted()&&!document.hidden)preparePicture(cur(),step().id==='T'?elapsed():0)
+  if(resume)run()
   return
  }
  clearReel()
  videoFailure=player.stem
  dropVideo();videoButton()
+ if(resume)run()
  tip('视频暂时不可用，已切回纯音频。可点「重试视频」。',4800)
 }
 function showFilm(player){
@@ -3267,7 +3304,7 @@ function preparePicture(clip,skip=0){
   const player=picture={v,stem:ep.stem,ready:false,runID:null,target,local:!!job.url,origin:job.origin}
   $('screenArea').prepend(v)
   v.addEventListener('error',()=>pictureError(player))
-  v.addEventListener('volumechange',()=>{if(!v.muted)v.muted=true})
+  v.addEventListener('volumechange',()=>{if(!v.muted&&player.nativeID==null)v.muted=true})
   v.addEventListener('loadedmetadata',()=>{
    if(player===picture)cuePicture(player,player.target)
   })
@@ -3331,8 +3368,8 @@ function awaitPicture(p,id,clip){
    settled=true;clearInterval(poll);clearTimeout(deadline)
    p.check=p.cancel=null
    if(!ok){
-    p.runID=null
-    v.pause()
+    p.runID=null;p.nativeID=null
+    v.pause();v.muted=true
     if(valid())pictureStatus('本遍先听原声')
    }else{
     showFilm(p)
@@ -3346,16 +3383,23 @@ function awaitPicture(p,id,clip){
    starting=true
    p.runID=id
    try{
-    v.muted=true;v.playbackRate=cfg.speed
-    Promise.resolve(v.play()).then(()=>{
-     if(settled)return
-     finish(valid()&&!v.paused)
-    },e=>{
-     if(settled)return
-     const failed=valid()&&e.name!=='AbortError'
-     finish(false)
-     if(failed)pictureError(p)
-    })
+    v.playbackRate=cfg.speed
+    // A picture joining MP3 playback must stay muted for the rest of this pass.
+    const hasSound=p.local?reel?.withAudio:v.audioTracks?.length>0||v.mozHasAudio||v.webkitAudioDecodedByteCount>0
+    const start=native=>{
+     p.nativeID=native?id:null
+     v.muted=!native
+     Promise.resolve(v.play()).then(()=>{
+      if(!settled)finish(valid()&&!v.paused)
+     },()=>{
+      if(settled)return
+      if(native&&valid()){
+       p.noSound=true
+       start(false)
+      }else finish(false)
+     })
+    }
+    start(!!hasSound&&!source&&!p.noSound)
    }catch{finish(false);pictureError(p)}
   }
   p.cancel=()=>finish(false)
@@ -3366,28 +3410,54 @@ function awaitPicture(p,id,clip){
   check()
  })
 }
+// Sentence boundaries, speed changes, pauses and replay all follow the media
+// clock. The independent MP3 is never started over embedded narration.
+function playOriginal(p,clip,id,done){
+ const v=p.v
+ let last=v.currentTime,moved=performance.now()
+ pictureStatus(phase===0?'视频原声':'视频重听')
+ const check=()=>{
+  if(picture!==p||p.nativeID!==id||id!==token||!playing)return
+  const left=(clip.b-p.origin-v.currentTime)/cfg.speed
+  if(left<=.005||v.ended){freezeVideo();done();return}
+  if(v.currentTime!==last){last=v.currentTime;moved=performance.now()}
+  if(performance.now()-moved>1800){pictureError(p);return}
+  p.stopTimer=setTimeout(check,clamp(left*1000-6,5,120))
+ }
+ check()
+}
+function outputDelay(ctx){
+ try{
+  const t=ctx.getOutputTimestamp?.(),age=performance.now()-t?.performanceTime
+  if(t?.contextTime>0&&Math.abs(age)<200){
+   const lag=ctx.currentTime-t.contextTime-age/1000
+   if(lag>=0&&lag<.6)return lag
+  }
+ }catch{}
+ return clamp((ctx.outputLatency||0)+(ctx.baseLatency||0),0,.5)
+}
 function followSpeech(){
  const p=picture
  if(!p||p.runID!==token||!playing||!source||speechPending||document.hidden)return
  const v=p.v,clip=step().clip
  if(!clip||step().id!=='T')return
  // Compare visual time with audible time, accounting for output latency.
- const latency=Number.isFinite(audio.outputLatency)?clamp(audio.outputLatency,0,.18):0
+ const latency=outputDelay(audio)
  const now=clip.a+Math.max(0,elapsed()-latency)*cfg.speed
  const frameTime=p.origin+v.currentTime
  if(now>=clip.b-.012||frameTime>=clip.b-.012){freezeVideo();return}
  // A short decoder stall is preferable to a seek loop. Nudge the rate at most
  // once per second, or keep the frame still until the next pass if far behind.
  const t=performance.now()
- if(t-p.lastCheck<(p.local?230:500))return
+ if(t-p.lastCheck<120)return
  p.lastCheck=t
  const gap=now-frameTime
  if(Math.abs(gap)>.5||v.ended){
   freezeVideo();pictureStatus('本遍先听原声');return
  }
- if(t-p.lastRateChange<(p.local?550:1000)||v.readyState<3||v.seeking)return
- const tolerance=p.local ? .055 : .085
- const rate=cfg.speed*(Math.abs(gap)<tolerance?1:1+clamp(gap*.48,-.055,.055))
+ if(t-p.lastRateChange<220||v.readyState<3||v.seeking)return
+ const tolerance=.04
+ const rate=cfg.speed*(Math.abs(gap)<tolerance?1:1+clamp(gap*.9,-.09,.09))
  if(Math.abs(rate-v.playbackRate)>.01){
   try{v.playbackRate=rate}catch{}
   p.lastRateChange=t
@@ -3439,13 +3509,20 @@ function initPicture(){
   const retry=videoFailure===model.edition?.stem
   videoFailure=null;videoOn=retry||!videoOn
   writeOwn('picture:1',videoOn)
+  const resume=!videoOn&&playing&&picture?.nativeID===token
+  if(resume)halt()
   if(!videoOn)dropVideo()
   else resumePicture()
+  if(resume)run()
   pictureRender()
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){freezeVideo();return}
-  if(videoWanted()&&playing&&step().id==='T'){
+  if(document.hidden){
+   if(playing&&picture?.nativeID===token){halt();run()}
+   else freezeVideo()
+   return
+  }
+  if(videoWanted()&&playing&&step().id==='T'&&picture?.nativeID!==token){
    resumePicture()
   }
  })
