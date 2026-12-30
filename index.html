@@ -13,7 +13,7 @@ mount.innerHTML="<style>:host{display:block;width:100%;color-scheme:light;--blue
 // Source timings are seconds in the original track. Practice times are wall-clock seconds.
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const fixed=x=>Math.round(x*1000)/1000
-const defaults={speed:1,first:0.8,bridge:0.5,end:1.2,extra:0.5,rounds:{TNT:1,TNET:1,TMTT:5},warm:false,voice:'',zhRate:1,next:true,screen:'both',loop:false}
+const defaults={speed:1,first:0.8,bridge:0.5,end:1.2,extra:0.5,rounds:{TNT:1,TNET:1,TMTT:5},warm:false,voice:'',zhRate:1,next:true,screen:'hide',loop:false}
 const presets={word:[190,0.14,3],sentence:[360,0.48,10],part:[660,1.4,25],fixed:[360,0.25,5]}
 const cutDefaults={type:'sentence',gap:360,min:.48,max:10,threshold:0,pad:.075}
 const sample=[
@@ -278,12 +278,13 @@ function validCfg(x){
  for(const k of ['next','warm','loop'])if(typeof x[k]==='boolean')c[k]=x[k]
  for(const [k,lo,hi] of [['speed',.5,2],['zhRate',.75,1.25],['first',.1,5],['bridge',.1,5],['end',.1,8],['extra',0,8]])if(Number.isFinite(x[k]))c[k]=clamp(x[k],lo,hi)
  for(const m of Object.keys(c.rounds))if(Number.isInteger(x.rounds?.[m]))c.rounds[m]=clamp(x.rounds[m],0,50)
- if(['both','en','hide'].includes(x.screen))c.screen=x.screen
+ if(x.screen==='both')c.screen='both'
  if(typeof x.voice==='string')c.voice=x.voice
  return c
 }
 try{cfg=validCfg(JSON.parse(localStorage.getItem('echo:session:1')))}catch{}
-function persist(){try{localStorage.setItem('echo:session:1',JSON.stringify(cfg))}catch{}}
+cfg.screen='hide'
+function persist(){try{localStorage.setItem('echo:session:1',JSON.stringify({...cfg,screen:'hide'}))}catch{}}
 function tip(msg,ms=3400){
  if($('dialog').open&&$('error')){byId('error',msg);return}
  clearTimeout(noticeId);byId('notice',msg);$('notice').hidden=false
@@ -770,8 +771,8 @@ function forward(){
  if(j!==-1){reset(j,0,1,true);return}
  ended=true;phase=0;round=1;kill();render()
 }
-function playClip(ctx,clip,when,rate,skip=0){
- const buf=model.tracks[clip.track||0].buffer
+function playClip(ctx,clip,when,rate,skip=0,tracks=model.tracks){
+ const track=tracks[clip.track||0],buf=track.buffer
  const player=ctx.createBufferSource(), amp=ctx.createGain()
  player.buffer=buf;player.playbackRate.value=rate
  const len=clip.b-clip.a-skip*rate, duration=len/rate
@@ -782,7 +783,7 @@ function playClip(ctx,clip,when,rate,skip=0){
  amp.gain.setValueAtTime(1,when+duration-fade)
  amp.gain.linearRampToValueAtTime(0,when+duration)
  player.connect(amp);amp.connect(ctx.destination)
- player.start(when,clip.a-(model.tracks[clip.track||0].origin||0)+skip*rate,len)
+ player.start(when,clip.a-(track.origin||0)+skip*rate,len)
  return player
 }
 function run(){
@@ -803,7 +804,7 @@ function run(){
   if(!isN){kill();renderPhase();tip('本机示例声音不可用。可导入自己的音频。',6500);return}
   if(spoken){spoken.onend=spoken.onerror=spoken.onstart=null;spoken=null;try{speechSynthesis.cancel()}catch{}}
   clearTimeout(voiceTimer);tip('这句暂时无法朗读。请在“中文声音”里试听其他声音，或配对录音。',5000)
-  byId('zh',cur().zh);byId('cue','看中文');begin=msNow();base=0;wait()
+  byId('cue',shown('zh')?'看中文':'可点下方看中文');begin=msNow();base=0;wait()
  }
  try{
   if(phase===1&&p.id==='S'&&videoWanted())primeReplay()
@@ -895,6 +896,41 @@ function seek(value){
  if(!resume&&picture&&p.id==='T'){$('heldFrame').hidden=true;preparePicture(p.clip,offset)}
  if(resume)run();else renderPhase()
 }
+// Single-line reveals last for this sentence. The eye controls the full lesson.
+let peek=null
+function shown(lang){
+ return cfg.screen==='both'||!!(peek?.line===cur()&&peek[lang])
+}
+function renderCaptions(){
+ const s=cur()
+ if(peek?.line!==s)peek=null
+ const en=shown('en'),zh=shown('zh'),any=en||zh
+ const eye=$('eyes')
+ eye.title=any?'隐藏双语字幕，回到盲听':'整篇显示双语字幕'
+ eye.setAttribute('aria-label',eye.title)
+ eye.innerHTML=icon(any?'eye':'hide')
+ function caption(lang,on,text,name){
+  const b=$(lang+'Caption')
+  b.lang=on&&lang==='en'&&s.en?'en':'zh-CN'
+  b.setAttribute('aria-expanded',String(on))
+  b.title=on?'点击隐藏'+name:'点击显示'+name
+  if(on)b.textContent=text
+  else b.innerHTML=icon('hide')+'<span>点击显示'+name+'</span>'
+ }
+ $('en').className=en&&s.en&&s.en.length>68?'long':''
+ caption('en',en,s.en||(model.edition?'原声片段 ':'片段 ')+pad(idx+1),'英文')
+ const missing=!s.zh&&!s.n
+ caption('zh',zh,s.zh||'已配对中文录音','中文')
+ $('zhCaption').hidden=zh&&missing
+ $('addNative').hidden=!(zh&&missing)
+}
+function toggleCaption(lang){
+ const state={line:cur(),en:shown('en'),zh:shown('zh')}
+ state[lang]=!state[lang]
+ peek=state
+ if(cfg.screen!=='hide'){cfg.screen='hide';renderList(false)}
+ renderCaptions()
+}
 function listLabel(s,i){return cfg.screen==='hide'?'片段 '+pad(i+1):s.en||(cfg.screen==='both'&&s.zh)||'片段 '+pad(i+1)}
 function renderList(scroll=true){
  const sc=$('list'), old=sc.scrollTop
@@ -921,7 +957,6 @@ function render(){
  updateBar();updateVoiceStatus()
  byId('count',n+' 个片段');byId('pos',pad(idx+1));byId('total','/ '+pad(n))
  $('fav').classList.toggle('starred',!!s.fav);$('fav').setAttribute('aria-pressed',String(!!s.fav))
- $('eyes').innerHTML=icon(cfg.screen==='hide'?'hide':'eye')
  all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
  byId('speedLabel',Number.isInteger(cfg.speed)?cfg.speed.toFixed(1)+'×':cfg.speed+'×')
  const z=cfg.rounds[mode]
@@ -934,14 +969,7 @@ function render(){
 function renderPhase(){
  pictureRender()
  const s=cur(),ps=plan(),p=ps[phase]
- const hide=cfg.screen==='hide', lack=!s.zh&&!s.n
- const label=hide?'盲听练习':s.en||(model.edition?'原声片段 '+pad(idx+1):'片段 '+pad(idx+1))
- byId('en',label);$('en').className=hide||!s.en?'placeholder':label.length>68?'long':''
- byId('zh',hide?'点击眼睛图标显示字幕':cfg.screen==='en'?'':s.zh||(s.n?'已配对中文录音':''))
- if(!hide&&lack&&cfg.screen==='both'){
-  $('zh').innerHTML='<button id="addNative">'+icon('captions')+'生成中文字幕或导入译文</button>'
-  $('addNative').onclick=()=>nativeDialog()
- }
+ renderCaptions()
  const speaking=['MT','ET'].includes(p.id)
  if((model.demo&&!model.edition))for(const item of ps)if(item.name==='原声')item.name='英文'
  const description=p.id==='MT'?'轮到你说':p.id==='ET'?'和原声一起说':p.id==='N'?'听中文':p.id==='S'?(ps[phase+1]?.id==='ET'?'准备同步说':p.name):phase===0?'听原声':mode==='TMTT'?'听原声对照':'再听一遍'
@@ -1071,6 +1099,7 @@ function useModel(newModel,m,i=0){
  if(model?.scene)sceneMemory[model.scene.id]={rows:model.rows,idx,mode}
  if(!newModel.excerpt)localBank=null
  model=newModel;only=false;undoRows=null;wanted=m
+ cfg.screen='hide';peek=null
  const pos=clamp(i,0,model.rows.length-1)
  mode=model.rows[pos].zh||model.rows[pos].n?m:'TMTT'
  reset(pos);$('list').scrollTop=0;renderList()
@@ -1235,8 +1264,8 @@ async function generateChinese(){
 function guide(){
  dialog('练习指南',
  '<div class="panel">先点播放试听一句。导入音频后，三个模式共用同一组片段，随时可以切换。</div>'+
- '<h3>两个频道</h3><p>新闻英语练习原声，可在「新闻分类」中筛选文章、编辑分类或删除不想听的新闻。删除只对本浏览器生效，可从「已删除」恢复。日常对话使用设备英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。表达库按来源文章或对话分组，展开一篇可查看和复习其中的语块。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。点「新闻分类」可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
- '<h3>TNT　双语聆听</h3><p>新闻默认开启同步视频。打开新闻即在本页缓存整段视频。缓存完成后，切句和重听均使用同一份画面。切换文章或关闭视频会释放缓存。若来源不支持预载，将改用分段播放。中文讲解时保留画面并准备重播。点画面可暂停或继续。想节省流量可在上方关闭视频，视频加载失败仍可听音频。</p><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
+ '<h3>两个频道</h3><p>新闻英语练习原声，可在「新闻分类」中筛选文章、编辑分类或删除不想听的新闻。删除只对本浏览器生效，可从「已删除」恢复。日常对话使用设备英语语音练习原创情境。点当前频道可换话题。每课用「每日三问」练习理解、表达观点、联系实际。点「摘录语块」选择连续的词，填写中文提示和例句。表达库按来源文章或对话分组，展开一篇可查看和复习其中的语块。点「听原句」回听整句，点「听例句」用设备英语语音朗读迁移例句。录音和语块只保存在本浏览器，清理网站数据前可导出语块。</p><h3>CNN 10 原声</h3><p>点“整条听”连听一条新闻，点“练当前句”切回分句模式。点「新闻分类」可以检查新一期。播放器联网读取节目目录、英文字幕和所需的原声区间。打开时自动检查，已开始的练习不会被换掉。字幕内的切点按语速估算。中文是辅助理解的提示，可以换声音或直接使用 TMTT。</p>'+
+ '<h3>TNT　双语聆听</h3><p>打开文章时默认盲听。点上方显示或隐藏英文，点下方显示或隐藏中文，换句后重新隐藏。眼睛图标可以整篇显示双语或回到盲听。新闻默认开启同步视频。打开新闻即在本页缓存整段视频。缓存完成后，切句和重听均使用同一份画面。切换文章或关闭视频会释放缓存。若来源不支持预载，将改用分段播放。中文讲解时保留画面并准备重播。点画面可暂停或继续。想节省流量可在上方关闭视频，视频加载失败仍可听音频。</p><p>听英文原声，停 <b>0.8 秒</b>，听对应中文，停 <b>0.5 秒</b>，重听同一句英文，停 <b>1.2 秒</b>。作者建议各段停顿可以上下微调 0.2 秒。</p>'+
  '<h3>TNET　同步跟读</h3><p>沿用 TNT 的音轨。看到“准备同步说”就预备开口，和第二遍英文一起开始、一起结束。可在设置里开启前三遍纯听，从第四遍开始同步做口型，再过渡到轻声、正常音量。</p>'+
  '<h3>TMTT　自主复述</h3><p>听原声，在中间的空白中自己说一遍，再听原声对照。作者给出的例子是 2 秒原声留 2.5 秒，建议每句练 5–10 遍。播放器默认留出一遍原声的时长再加 0.5 秒，每句 5 遍。常规播放不录音。点字幕下的「录音对比」可单独录一句，并自动按原声、我的录音的顺序回听。</p>'+
  '<hr><h3>怎样导入</h3><p>只有英文时，选择“英文原声”，自动切句后可用浏览器本机语言包生成中文。已有中英交替录音时，选择与录音顺序一致的格式。已有字幕时，可一起拖入，或点击“添加中文”。中文录音优先于文字朗读。</p><h3>让中文听起来自然些</h3><p>点顶部“中文声音”，用同一句话试听不同音色，再点“应用声音”。中文语速单独设置。三篇预设新闻的原译文可选瑶瑶（女声）和康康（男声）。康康的轻快版缩短了长停顿，保留原音高。首次使用需联网加载配音。自定义译文可试用系统普通话，系统可能联网处理文字。选用在线声音时，浏览器会把正在朗读的中文文本发给语音服务。可用声音以设备和浏览器为准。</p>'+
@@ -2365,9 +2394,16 @@ function bind(){
   if(only&&!cur().fav){const i=nextIndex(1,true);if(i>=0)return reset(i,0,1,playing)}
   renderList()
  }
+ $('en').removeAttribute('lang')
+ $('en').innerHTML='<button type="button" class="captionTap" id="enCaption"></button>'
+ $('zh').innerHTML='<button type="button" class="captionTap" id="zhCaption"></button><button id="addNative" hidden>'+icon('captions')+'添加中文字幕</button>'
+ $('addNative').onclick=()=>nativeDialog()
+ $('enCaption').onclick=()=>toggleCaption('en')
+ $('zhCaption').onclick=()=>toggleCaption('zh')
  $('eyes').onclick=()=>{
-  cfg.screen={both:'en',en:'hide',hide:'both'}[cfg.screen];persist();render()
-  tip({both:'显示双语字幕',en:'仅显示英文',hide:'盲听模式'}[cfg.screen],1300)
+  cfg.screen=shown('en')||shown('zh')?'hide':'both'
+  peek=null;renderCaptions();renderList(false)
+  tip(cfg.screen==='hide'?'盲听模式':'整篇显示双语字幕',1100)
  }
  $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('play').onclick=toggle
  $('list').onclick=e=>{
@@ -2605,6 +2641,18 @@ function discussion(){
  bindSuggestions(chunks,discussion)
 }
 mount.querySelector('style').textContent+="\n.storyFoot>span{flex:1;min-width:0}\n.storyFoot{gap:2px}\n.storyFoot .deleteStory{color:#b44744}\n.storyFoot .deleteStory:hover{background:#fff0ef}\n#trashToggle,#undoRemoval{color:#2854c7;font-size:.83rem;padding:7px 8px}\n.newsActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}\n.newsActions #refreshReport{margin-right:auto;font-size:.8rem}\n#removeNotice,.removedRow{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}\n#removeNotice{background:#edf4ff;border-radius:10px;color:#39537b;padding:4px 6px 4px 12px;font-size:.84rem;margin-top:10px}\n.removedRow{padding:13px;border:1px solid #e1e8f4;border-radius:12px;font-size:.92rem}\n.removedRow small{display:block;color:var(--muted)}\n#emptyNews{text-align:center;padding:clamp(38px,12vh,125px) 12px}\n#emptyNews h2{font-size:1.2rem}\n#emptyNews p{color:var(--muted);font-size:.9rem;margin:12px 0 22px}\n#emptyNews .row{justify-content:center;gap:12px}\n@media(max-width:520px){\n .newsActions #refreshReport{width:100%}\n .newsActions #refreshNews{margin-left:auto}\n .storyFoot button{padding:8px 6px}\n}\n"
+mount.querySelector('style').textContent+=`
+#lines{gap:5px}
+#en,#zh{width:100%;overflow:visible;max-height:none}
+#lines .captionTap{display:block;width:100%;min-height:38px;white-space:normal;overflow-wrap:anywhere;font:inherit;color:inherit;line-height:inherit;letter-spacing:inherit;padding:3px 6px;text-align:center;cursor:pointer}
+#lines .captionTap[aria-expanded="false"]{display:flex;justify-content:center;align-items:center;gap:8px;margin:auto;font-size:.9rem;font-weight:550;letter-spacing:.01em;color:#48628b;background:#f3f6fc;border:1px dashed #d4dfef;max-width:420px}
+#lines .captionTap[aria-expanded="false"] svg{width:16px;height:16px;opacity:.82}
+#lines .captionTap:hover,#lines .captionTap:focus-visible{background:#ecf2ff;color:#254dc5}
+#lines button[hidden]{display:none}
+#lines .captionTap[aria-expanded="true"]{max-height:7.3em;overflow:auto}
+#lines #zhCaption[aria-expanded="true"]{max-height:5.5em}
+@media(max-width:560px){#lines .captionTap{min-height:42px}#lines .captionTap[aria-expanded="true"]{max-height:9em}}
+`
 function initStudio(){
  $('newsBar').insertAdjacentHTML('beforebegin','<div class="studioBar"><div class="stations" role="group" aria-label="英语频道">'+Object.entries(channels).map(([k,v])=>'<button data-channel="'+k+'">'+v+'</button>').join('')+'</div><div class="studioTools"><button id="questions">'+icon('voice')+'每日三问 <small id="qCount"></small></button><button id="bank">'+icon('book')+'表达库 <small id="dueLabel" hidden></small></button></div></div>')
  mount.querySelector('.nMeta b').id='station'
@@ -2675,9 +2723,134 @@ function bindSuggestions(items,back){
   chunkForm(existing||{text,hint,example},back)
  })
 }
+// Review never switches lessons or seeks the main player.
+function savedCut(c){
+ const x=c.cut
+ return x&&Number.isFinite(x.a)&&Number.isFinite(x.b)&&x.a>=.5&&x.b<=1800&&x.b-x.a>=.2&&x.b-x.a<=60?{a:x.a,b:x.b}:null
+}
+function sourceRow(rows,c){
+ const line=rows[c.line-1]
+ const quote=normalizeChunk(c.quote||'')
+ if(quote){
+  const same=r=>normalizeChunk(r?.en||'')===quote
+  return same(line)?line:rows.find(same)||(line&&!line.en?line:null)
+ }
+ if(line)return line
+ if(!c.text)return null
+ const phrase=' '+normalizeChunk(c.text)+' '
+ return rows.find(r=>(' '+normalizeChunk(r.en||'').replace(/[,;:!?]+/g,'')+' ').includes(phrase))
+}
+let reviewCache=null
+async function sentenceAudio(c,ctx){
+ const id=articleKey(c)
+ const lesson=id===lessonID()?model:id===lastNews?.m.edition?.stem?lastNews.m:null
+ if(lesson&&(!lesson.demo||lesson.edition)){
+  const row=sourceRow(lesson.rows,c)
+  if(row){
+   if(lesson.edition)await ensureSpeech(lesson,ctx)
+   return {row,tracks:lesson.tracks}
+  }
+ }
+ const ep=episode(id)
+ if(!ep)return null
+ // Keep at most one detached news source for a run of related cards.
+ if(reviewCache?.edition.stem!==id){
+  let story=bookshelf.find(s=>s.stem===id)
+  if(!story&&!savedCut(c))story=await fetchStory(ep)
+  if(story){
+   const rows=story.rows.map(r=>({...r})),timed=pinnedSpeech(rows,story)
+   const end=reviewedSpeechCuts[seedNames.indexOf(id)]?.end
+   if(timed&&end&&end>rows.at(-1).a+.55&&Math.abs(end-story.b)<1)rows.at(-1).b=end
+   reviewCache={edition:story,rows,timed,tracks:[]}
+  }
+ }
+ const other=reviewCache?.edition.stem===id?reviewCache:null
+ const row=other&&sourceRow(other.rows,c)
+ if(row){
+  await ensureSpeech(other,ctx)
+  return {row,tracks:other.tracks}
+ }
+ const cut=savedCut(c)
+ if(cut)return {row:cut,tracks:[await speechTrack({...ep,...cut},ctx)]}
+ return null
+}
+function listenButtons(c,form=false){
+ const button=(id,label)=>'<button type="button" data-listen="'+id+'" class="alt">'+icon('voice')+label+'</button>'
+ let actions=c.quote||c.line?button('quote','听原句'):''
+ if(!actions&&!c.example&&c.text)actions=button('text','听语块')
+ if(form||c.example)actions+=button('example','听例句')
+ return '<div class="listenCard">'+actions+'</div><div id="cardAudioStatus" role="status"></div>'
+}
+function bindListening(c){
+ const status=$('cardAudioStatus'),buttons=all('[data-listen]')
+ let running=null,node=null,utter=null,timer=0,serial=0
+ const active=id=>id===serial&&status.isConnected&&$('dialog').open
+ function stop(message=''){
+  serial++;clearTimeout(timer)
+  if(node){node.onended=null;try{node.stop()}catch{}node.disconnect();node=null}
+  if(utter){utter.onend=utter.onerror=null;utter=null;try{speechSynthesis.cancel()}catch{}}
+  if(running){running.innerHTML=running.normal;running=null}
+  status.textContent=message
+ }
+ disposeStudio=()=>stop()
+ for(const b of buttons){
+  b.normal=b.innerHTML
+  b.onclick=async()=>{
+   const same=b===running
+   stop()
+   if(same)return
+   const id=serial,kind=b.dataset.listen
+   const done=()=>{if(active(id))stop()}
+   running=b;b.innerHTML=icon('pause')+'停止'
+   let fallback=false
+   if(kind==='quote'){
+    status.textContent='正在准备原句…'
+    try{
+     const ctx=initAudio()
+     const audio=await sentenceAudio(c,ctx)
+     if(!active(id))return
+     if(audio){
+      node=playClip(ctx,audio.row,ctx.currentTime,1,0,audio.tracks)
+      if(!node)throw Error()
+      node.onended=done;status.textContent='正在播放原声 · 1.0×'
+      return
+     }
+    }catch{if(!active(id))return}
+    fallback=!!episode(articleKey(c))
+   }
+   const text=(kind==='example'&&$('chunkExample')?$('chunkExample').value:kind==='text'&&$('chunkText')?$('chunkText').value:c[kind])?.trim()
+   if(!text)return stop('暂时无法加载原句，请联网后重试。')
+   try{
+    let voice=localEnglish()
+    if(!voice&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
+     if(!confirm('未找到本机英语声音。使用系统语音可能会联网处理这段英文，是否继续？'))return stop()
+     voice={lang:'en-US',system:true}
+    }
+    if(!voice)throw Error()
+    utter=utterance(text,voice,1,false)
+    utter.onend=done
+    utter.onerror=()=>{if(active(id))stop('朗读失败，请检查设备的英语语音。')}
+    status.textContent=(fallback?'原声不可用，':'')+'正在用设备朗读'+({quote:'原句',example:'例句',text:'语块'}[kind])
+    timer=setTimeout(()=>{if(active(id))stop('朗读超时，请重试。')},Math.max(15000,text.length*190))
+    speechSynthesis.speak(utter)
+   }catch{if(active(id))stop('此设备暂时没有可用的英语语音。')}
+  }
+ }
+}
+mount.querySelector('style').textContent+=`
+.listenCard{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0 0}
+.listenCard button{background:#edf3ff;color:#244ac9;min-height:42px;padding:9px 16px}
+.listenCard button[hidden]{display:none}
+.listenCard button:hover{background:#dee9ff}
+.listenCard svg{width:18px;height:18px}
+#cardAudioStatus{text-align:center;font-size:.84rem;color:var(--muted);line-height:1.5;margin-top:6px;min-height:1.5em}
+#answer .recall{margin:12px 0}
+`
 function chunkForm(card={},back){
  const editing=!!card.id, fromLine=!card.text
- const quote=fromLine?cur().en||'':card.quote||''
+ const linked=editing?null:fromLine?cur():sourceRow(model.rows,card)
+ const quote=linked?.en||card.quote||''
+ const listenCard=editing?card:{...card,quote,sourceID:lessonID(),line:linked?model.rows.indexOf(linked)+1:null}
  const words=quote.split(/\s+/).filter(Boolean)
  const items=practice().chunks
  dialog(editing?'编辑语块':'摘录语块','<div class="studioInfo">来源 · '+esc(editing?card.title||'未标明来源':model.title)+'</div>'+
@@ -2686,8 +2859,14 @@ function chunkForm(card={},back){
  field('chunkHint','中文提示或使用情境',card.hint||'','maxlength="200" placeholder="如 充分利用某个机会"')+
  field('chunkExample','迁移例句（可选）',card.example||'','maxlength="500" placeholder="试着换个场景说一句"')+
  (quote&&!fromLine?'<p>原句 · '+esc(quote)+'</p>':'')+
+ listenButtons(listenCard,true)+
  '<div class="actions">'+(editing?'<button id="removeCard">删除</button>':'')+'<button id="backCard">返回</button><button class="primary" id="saveCard">'+(editing?'保存修改':'加入表达库')+'</button></div>'+
  (fromLine?'<h3>本课推荐 · 3 个语块</h3>'+suggestions(items):''))
+ bindListening(listenCard)
+ const exampleButton=$('content').querySelector('[data-listen="example"]')
+ const exampleInput=$('chunkExample')
+ const updateExample=()=>{exampleButton.hidden=!exampleInput.value.trim()}
+ exampleInput.oninput=updateExample;updateExample()
  let start=null
  all('[data-word]').forEach(b=>b.onclick=()=>{
   const i=+b.dataset.word, a=Math.min(start??i,i), z=Math.max(start??i,i)
@@ -2708,9 +2887,16 @@ function chunkForm(card={},back){
   if(editing&&!old)return tip('此条已被删除，请返回表达库。')
   if(list.some(c=>c.id!==card.id&&articleKey(c)===(old?articleKey(old):lessonID())&&normalizeChunk(c.text)===normalizeChunk(text)))return tip('本篇已经收藏过这个语块。')
   const today=dayNumber()
-  const item=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),sourceID:lessonID(),title:model.title,quote,line:fromLine?idx+1:null,stage:0,due:today+1,base:today}
+  const item=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),sourceID:lessonID(),title:model.title,quote,line:listenCard.line,stage:0,due:today+1,base:today}
   Object.assign(item,{text,hint,example})
-  if(!old)list.unshift(item)
+  if(!old){
+   const row=linked||sourceRow(model.rows,item)
+   if(row){
+    item.quote=row.en||quote;item.line=model.rows.indexOf(row)+1
+    if(model.edition&&(model.timed||model.tracks[0]))item.cut={a:row.a,b:row.b}
+   }
+   list.unshift(item)
+  }
   if(!saveCards(list))return
   if(back){back();if(!editing)tip('已加入表达库 · 明天首次复习')}
   else {close();tip('已加入表达库 · 明天首次复习')}
@@ -2738,7 +2924,7 @@ function bank(view={}){
     const key=articleCardKey(c)
     if(seen.has(key)||!normalizeChunk(c.text).includes(' '))continue
     seen.add(key)
-    allCards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),text:c.text,hint:c.hint,sourceID:typeof c.sourceID==='string'?c.sourceID:'',example:String(c.example||''),title:String(c.title||''),quote:String(c.quote||''),line:Number(c.line)||null,stage:c.stage,due:c.due,base:c.base})
+    allCards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),text:c.text,hint:c.hint,sourceID:typeof c.sourceID==='string'?c.sourceID:'',example:String(c.example||''),title:String(c.title||''),quote:String(c.quote||''),line:Number.isInteger(c.line)&&c.line>0?c.line:null,cut:savedCut(c),stage:c.stage,due:c.due,base:c.base})
    }
    if(!$('savedCards'))return
    if(saveCards(allCards)){bank();tip('已合并 '+(allCards.length-before)+' 条，自动跳过重复语块。')}
@@ -2791,7 +2977,8 @@ function review(groupID=null,back=bank){
  const today=dayNumber(),queue=cards().filter(c=>(groupID===null||articleKey(c)===groupID)&&c.due<=today).sort((a,b)=>a.due-b.due)
  if(!queue.length){back();tip(groupID?'本篇到期的语块复习完成了。':'今天的语块复习完成了。');return}
  const c=queue[0]
- dialog('间隔复习','<div class="studioInfo">'+esc(c.title||'未标明来源')+' · 还剩 '+queue.length+' 个 · 先说出英文，再换个场景造句</div><h2 class="recall">'+esc(c.hint)+'</h2><button id="reveal" class="primary wide">查看语块</button><div id="answer"></div><button id="stopReview" class="wide">返回表达库</button>')
+ dialog('间隔复习','<div class="studioInfo">'+esc(c.title||'未标明来源')+' · 还剩 '+queue.length+' 个 · 先说出英文，再换个场景造句</div><h2 class="recall">'+esc(c.hint)+'</h2>'+listenButtons(c)+'<button id="reveal" class="primary wide">查看语块</button><div id="answer"></div><button id="stopReview" class="wide">返回表达库</button>')
+ bindListening(c)
  $('stopReview').onclick=()=>back()
  $('reveal').onclick=()=>{
   $('reveal').hidden=true
@@ -2848,7 +3035,7 @@ function compareDialog(){
  const label=synthetic?'示范':'原声'
  const key=JSON.stringify([lessonID(),idx,m.edition?null:m.demo?line.en:line.a,m.demo?null:line.b])
  dialog('录音对比 · 第 '+pad(idx+1)+' 句',
- '<div class="reference">'+esc(cfg.screen==='hide'?'盲听练习':line.en||line.zh||m.title)+'</div>'+
+ '<div class="reference">'+esc(shown('en')?line.en||m.title:shown('zh')?line.zh||m.title:'盲听练习')+'</div>'+
  '<div class="takePanel"><button id="listenRef">'+icon('play')+label+'<small id="lenRef"></small></button><canvas width="600" height="76" id="waveRef" aria-label="'+label+'波形"></canvas></div>'+
  '<div class="takePanel mine"><button id="listenMine" disabled>'+icon('play')+'我的<small id="lenMine"></small></button><canvas width="600" height="76" id="waveMine" aria-label="我的录音波形"></canvas></div>'+
  '<p id="takeState" role="status">先听'+label+'，再录一句。结束后自动对比。</p>'+
