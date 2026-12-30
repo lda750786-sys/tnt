@@ -1649,7 +1649,61 @@ function seedStory(cues=[]){
 }
 // Estimate word offsets only inside a caption. Favor punctuation and short,
 // contiguous sense groups. Require both a story opening and a transition.
+const wildlifeStem='2026-12-04 The world’s largest wildlife crossing opens in California'
+const wildlifeTitle='加州野生动物桥正式启用'
+// Use the original captions between the lunch discussion and the trivia break.
+function wildlifeStory(ep,cues){
+ const words=[]
+ for(const c of cues){
+  const line=cleanLine(c.en)
+  if(!line)continue
+  const parts=line.split(/\s+/)
+  parts.forEach((w,i)=>words.push({w,key:w.toLowerCase().replace(/[^a-z0-9]/g,''),a:fixed(c.a+(c.b-c.a)*i/parts.length),b:fixed(c.a+(c.b-c.a)*(i+1)/parts.length)}))
+ }
+ const starts='to california|the 114|spanning|the bridge|giving|our|the worlds|its a project|and by|on the ground|but only|where an|so this|beth pratt|when you|the idea|for animals|they are|wildlife officials|people have|but you|she says|37|my problem|kenneth|a publication|theyve|this bridge|instead|we could|animal|most|voter|so vote|pictures|mountain lions|beth is|its time'.split('|')
+ const marks=[]
+ for(const phrase of starts){
+  const keys=phrase.split(' ')
+  let i=(marks.at(-1)??-1)+1
+  while(i<words.length&&!keys.every((k,j)=>words[i+j]?.key===k))i++
+  if(i===words.length)return null
+  marks.push(i)
+ }
+ const a=97.32,b=264.55
+ if(Math.abs(words[marks[0]].a-a)>.4||Math.abs(words[marks.at(-1)-1].b-b)>.7)return null
+ if(cues.some(c=>c.a<b&&c.b>a&&musicCue(c.en)))return null
+ const rows=marks.slice(0,-1).map((i,n)=>{
+  const j=marks[n+1]
+  const en=words.slice(i,j).map(t=>t.w).join(' ').replace(/^to California/,'To California').replace('Semi Hills','Simi Hills').replace('Agora Hills','Agoura Hills').replace('Gavin Newsome','Gavin Newsom').replace('Alex Mickelson','Elex Michaelson').replace('Kenneth Shrup','Kenneth Schrupp').replace('behindthescenes','behind-the-scenes')
+  return {a:n?words[i].a:a,b:n===marks.length-2?b:words[j].a,en,zh:'',fav:false}
+ })
+ return {...ep,a,b,rows,title:wildlifeTitle}
+}
+
+const wildlifeLesson={"stem":"2026-12-04 The world’s largest wildlife crossing opens in California","title":"加州野生动物桥正式启用","signature":"04d63c238135ee1beb4b907f24d28bc6ee7af453bdc276b6863cf61f68291344","zh":["接下来去加州看看。全球最大的野生动物通道本周正式启用。","这座桥耗资一亿一千四百万美元，主要是为了防止当地的美洲狮灭绝。","这座桥横跨繁忙的一零一号高速公路的十条车道。","这座桥将重新连通圣莫尼卡山脉和西米丘陵的栖息地，","让美洲狮、郊狼、短尾猫和其他野生动物能更安全地四处活动。","本台记者埃莱克斯·迈克尔森带我们走进这项令人难忘的新工程，看看它背后的故事。","全球最大的野生动物通道现已在加州阿古拉山正式启用。","在州长加文·纽森的推动下，加州纳税人长期以来一直支持这项工程。","私人捐赠者也一直支持这个项目，其中就有演员莱昂纳多·迪卡普里奥。","站在地面上，四周很安静，感觉就像置身于自然保护区。","但只有从空中俯瞰，你才会意识到，我们正站在高速公路上方。","这里平均每天有三十万辆车经过。","瞧，这就是动物们要走的路。","贝丝·普拉特是野生动物通道基金会的主席。","当你保护野生动物时，我们也在拯救自己。","他们的想法是，在有十条车道的一零一号高速公路上方建一条安全通道，","让美洲狮等动物能自由活动，不至于被困在市区里。","这些道路把它们困住了。它们还会被车撞。","野生动物管理部门说，过去四年里，至少有四头美洲狮在这条高速公路附近被撞死。","人们谈论这座桥已经几十年了，现在终于建成了。是啊，终于建成了。站在这儿很难看出它有多大。","不过你知道，从上空一看，就知道这项工程的规模有多大了。","她说，这项工程估计花了一亿一千四百万美元。是啊，听起来……这可是一大笔钱。确实是笔大钱。","其中三千七百万美元来自私人捐赠，七千七百万美元来自纳税人。","我有异议的地方在于动用了纳税人的钱。","肯尼思·施鲁普是《城市杂志》的调查记者。","这份刊物由保守派智库曼哈顿研究所资助。","他们批评这个项目已经很久了。为什么会盯着这个项目呢？","这座桥正是加州治理失误的一个缩影。","与其把纳税人的七千七百万美元花在这座跨线桥上，","我们本可以用这笔钱清理灌木丛，让整个社区免遭火灾威胁，","不管是动物还是人，都能得到保护，时间长达一代人。","这笔钱大部分来自规定必须用于自然保护的资金，","包括选民投票批准的债券资金和生态修复资金。","所以，如果你不想这样花钱，投票时就换个选择吧。","今年的照片显示，已经有郊狼、浣熊和蜥蜴从桥上通过了。","美洲狮也一直在观察施工的情况，试探着熟悉这里。","贝丝正想象着这些大猫第一次真正走过这座桥的那一刻。"],"cuts":[102.868,110.422,113.466,118.462,123.67,131.85,137.114,141.788,145.038,148.994,154.124,160.088,162.882,166.276,168.348,173.002,178.094,181.028,186.248,192.618,198.806,205.184,209.76,212.068,214.868,218.128,222.276,226.55,232.18,236.536,238.552,242.96,246.128,248.728,254.958,259.338],"a":97.32,"b":264.55}
+function archivedWildlife(){
+ const {a,b,cuts,zh}=wildlifeLesson,marks=[a,...cuts,b]
+ const rows=zh.map((hint,i)=>({a:marks[i],b:marks[i+1],zh:hint,en:'',fav:false}))
+ return {...episode(wildlifeStem),title:wildlifeTitle,a,b,rows,cuts,xnc:true}
+}
+async function loadWildlife(){
+ const story=bookshelf.find(s=>s.stem===wildlifeStem)
+ if(!story||isRemoved(story)||story.rows[0].en)return
+ try{
+  const parsed=await fetchStory(story)
+  if(!parsed||!await matchDaily(parsed,wildlifeLesson))throw Error()
+  parsed.rows.forEach((r,i)=>{
+   story.rows[i].en=r.en
+   if(model.edition?.stem===story.stem&&model.rows[i]&&!model.rows[i].en)model.rows[i].en=r.en
+  })
+  if(model.edition?.stem===story.stem)render()
+  refreshView()
+ }catch{
+  if(model.edition?.stem===story.stem)tip('野生动物桥的英文字幕暂未加载，可在新闻分类中点检查更新重试。')
+ }
+}
 function storyFrom(ep,cues){
+ if(ep.stem===wildlifeStem)return wildlifeStory(ep,cues)
  const seed=seedNames.indexOf(ep.stem)
  if(cues.length<20||cues.some((c,i)=>!Number.isFinite(c.a+c.b)||c.a<0||c.b<=c.a||c.b>1800||(i&&c.a<cues[i-1].a)))return null
  const clear=(a,b)=>!cues.some(c=>c.a<b+1&&c.b>a-1&&musicCue(c.en))
@@ -1835,7 +1889,7 @@ function alignRows(rows,track){
 }
 
 
-let localBank=null,bookshelf=[seedStory()],checking=false,report='正在检查新一期',touched=false
+let localBank=null,bookshelf=[seedStory(),archivedWildlife()],checking=false,report='正在检查新一期',touched=false
 const storyKey=s=>'echo:original:1:'+s.date+':'+s.a
 function saveStory(){
  const info={idx,mode,favorites:model.rows.map(r=>!!r.fav),zh:model.rows.map(r=>r.zh||'')}
@@ -2043,6 +2097,7 @@ const subjectIDs=subjects.map(s=>s[0])
 const newsPrefs=s=>'subjects:1:'+s.stem
 const filterSubjects=ids=>subjectIDs.filter(id=>Array.isArray(ids)&&ids.includes(id))
 function autoSubjects(s){
+ if(s.stem===wildlifeStem)return ['biology','geography','environment']
  const known=[['technology','education'],['world','technology','business'],['world','geography','technology']][seedNames.indexOf(s.stem)]
  if(known)return known
  const text=[s.title,...s.rows.map(r=>r.en+' '+r.zh)].join(' ')
@@ -2144,6 +2199,7 @@ async function restoreNews(t,button){
  if(!removedNews.length)showRemoved=false
  reconcileNews()
  if(t.stem===seedNames[0]&&!s.rows[0].en)loadSeed()
+ if(t.stem===wildlifeStem)loadWildlife()
 }
 function trashPanel(){
  const n=removedNews.length
@@ -2242,7 +2298,7 @@ function openNews(trash=false){
 function refreshView(){
  const list=availableNews()
  if(!checking&&report!=='目录未连接 · 可重试'&&report!=='新一期暂无可用片段'){
-  report=model.edition&&list.length&&model.edition.date<list[0].date?'有更新 · 点新闻分类':list.length+' 条新闻 · 每条 1–2 分钟'
+  report=model.edition&&list.length&&model.edition.date<list[0].date?'有更新 · 点新闻分类':list.length+' 条新闻 · 原声选段'
  }
  updateBar()
  if($('dialog').open)showTopics()
@@ -2290,6 +2346,7 @@ async function attachDaily(stories,index){
 async function refreshNews(auto){
  if(checking)return
  checking=true;refreshView()
+ loadWildlife()
  try{
   const day=new Date(Date.now()+28800000).toISOString().slice(0,10)
   const daily=readDaily()
@@ -2301,11 +2358,11 @@ async function refreshNews(auto){
   for(const r of results)if(r.status==='fulfilled'&&r.value)bookshelf.push(r.value)
   await attachDaily(availableNews(),await daily)
   bookshelf.sort((a,b)=>b.date.localeCompare(a.date))
-  bookshelf=bookshelf.filter((s,i)=>i<8||s.stem===model.edition?.stem||s.stem===seedNames[0])
+  bookshelf=bookshelf.filter((s,i)=>i<8||s.stem===wildlifeStem||s.stem===model.edition?.stem||s.stem===seedNames[0])
   if(!bookshelf.some(s=>s.stem===seedNames[0]))bookshelf.push(seedStory())
   const list=availableNews(),first=list[0],latest=recent.find(ep=>!isRemoved(ep))
   if(first&&(model.emptyNews||auto&&!touched&&!playing&&!job&&!$('dialog').open&&model.edition&&first.date>model.edition.date))openStory(first)
-  report=latest&&(!first||latest.date>first.date)?'新一期暂无可用片段':list.length+' 条新闻 · 每条 1–2 分钟'
+  report=latest&&(!first||latest.date>first.date)?'新一期暂无可用片段':list.length+' 条新闻 · 原声选段'
  }catch{report='目录未连接 · 可重试'}finally{checking=false;refreshView()}
 }
 async function loadSeed(){
@@ -2329,7 +2386,9 @@ function bootNews(){
  $('whole').onclick=wholeStory
  $('myTopics').onclick=()=>openMine(false)
  for(const ev of ['pointerdown','keydown','drop','input','click'])host.addEventListener(ev,()=>{touched=true},{capture:true,once:true})
- const first=availableNews()[0]
+ const target=new URLSearchParams(location.search).get('lesson')
+ const first=availableNews().find(s=>s.date===target)||availableNews()[0]
+ if(first?.stem===wildlifeStem&&target===first.date)touched=true
  if(first)openStory(first);else emptyNews()
  if(first&&location.protocol==='https:'){
   const query=new URLSearchParams(location.search),line=Number(query.get('line'))
@@ -2532,7 +2591,20 @@ const dailyVariants=[
  ['How does the speaker introduce the main issue?','What is the most surprising detail, and why?','What would you ask the speaker if you could meet them?']
 ]
 const dayNumberAtLaunch=Date.UTC(2026,11,29)/86400000
+const wildlifePractice=[
+ [
+  ['Why do mountain lions need a bridge over the freeway?', 'Why do the people in the report disagree about the cost?', 'What evidence would convince you that the bridge is working?'],
+  ['What would you notice from the air that you might miss on the bridge?', 'How would you explain habitat loss to a younger student?', 'Where in your area could animals use a safer crossing?'],
+  ['How was the project funded?', 'How does Beth respond to criticism about taxpayer money?', 'Imagine you have one minute at a town meeting. Would you support this project? Why?']
+ ],
+ [
+  ['a safer way to','一种更安全的……方式','A footbridge would give children a safer way to get to school.'],
+  ['get stuck in','被困在……里','We got stuck in traffic on the way home.'],
+  ['instead of spending','与其花钱……','Instead of spending more on parking, we could improve bus services.']
+ ]
+]
 function practice(){
+ if(!model.scene&&model.edition?.stem===wildlifeStem)return {q:wildlifePractice[0][(dayNumber()-dayNumberAtLaunch+30000)%3].slice(),chunks:wildlifePractice[1]}
  const d=dayNumber(), sc=model.scene, n=seedNames.indexOf(model.edition?.stem)
  const [questions,chunks]=sc?sc.data.slice(3):newsPractice[n]||[dailyVariants[d%4],[
   ['What stands out to me is','强调最引人注意的地方','What stands out to me is how quickly things changed.'],
