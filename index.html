@@ -1842,6 +1842,65 @@ function ensureSpeech(m,ctx){
  }).finally(()=>{m.pending=null})
  return m.pending
 }
+// Sentence cuts use the MP3 timeline. Estimate the difference from the
+// native soundtrack without altering the relationship between picture and sound.
+function matchNarration(reference,native,start,end){
+ const hz=200
+ function envelope(track){
+  const b=track.buffer,sr=b.sampleRate,x=b.getChannelData(0)
+  const energy=new Float32Array(Math.floor(x.length*hz/sr))
+  for(let i=0;i<energy.length;i++){
+   const last=Math.floor((i+1)*sr/hz)
+   let sum=0
+   for(let j=Math.floor(i*sr/hz);j<last;j+=2)sum+=x[j]*x[j]
+   energy[i]=Math.log(.002+Math.sqrt(sum*hz*2/sr))
+  }
+  return energy
+ }
+ const a=envelope(reference),b=envelope(native)
+ const n=Math.min(1400,Math.floor((end-start-2.4)*hz/4))
+ if(n<250)return null
+ const radius=200,results=[]
+ for(let k=0;k<5;k++){
+  const t=start+1.15+(end-start-2.3-n/hz)*k/4
+  const i=Math.round((t-reference.origin)*hz),j=Math.round((t-native.origin)*hz)
+  if(i<0||i+n>a.length||j<radius||j+n+radius>b.length)continue
+  let x=0,xx=0
+  for(let h=i;h<i+n;h++){x+=a[h];xx+=a[h]*a[h]}
+  const variance=xx-x*x/n
+  if(variance<n*.015)continue
+  let best=-1,shift=0
+  for(let d=-radius;d<=radius;d++){
+   let y=0,yy=0,xy=0
+   for(let m=0;m<n;m++){
+    const value=b[j+d+m]
+    y+=value;yy+=value*value;xy+=value*a[i+m]
+   }
+   const score=(xy-x*y/n)/Math.sqrt(variance*Math.max(1e-8,yy-y*y/n))
+   if(score>best){best=score;shift=native.origin-reference.origin+(j+d-i)/hz}
+  }
+  if(best>.72)results.push(shift)
+ }
+ if(results.length<3)return null
+ results.sort((x,y)=>x-y)
+ const median=results[Math.floor(results.length/2)]
+ const consistent=results.filter(x=>Math.abs(x-median)<.015)
+ if(consistent.length<3||consistent.length<results.length*.75)return null
+ return {shift:fixed(consistent.reduce((x,y)=>x+y,0)/consistent.length),matches:consistent.length}
+}
+async function calibrateMovie(job,reference,ctx){
+ const probe=job.probe
+ if(!probe)return
+ if(!job.alignment)job.alignment=(async()=>{
+  const buffer=await ctx.decodeAudioData(await probe.file.arrayBuffer())
+  if(job!==reel||Math.abs(buffer.duration-probe.duration)>.012)return
+  const match=matchNarration(reference,{buffer,origin:probe.origin},job.start,job.end)
+  if(!match||Math.abs(match.shift)>1)return
+  job.match=match
+  job.origin-=match.shift
+ })().catch(()=>{}).finally(()=>{job.probe=null})
+ await job.alignment
+}
 function startSpeech(p,id,done){
  const ctx=initAudio(),m=model
  speechPending=true
@@ -1851,7 +1910,13 @@ function startSpeech(p,id,done){
   if(id!==token||!playing||model!==m)return
   if(videoWanted()&&reel?.state==='loading')await reel.done
   if(id!==token||!playing||model!==m)return
+  if(videoWanted()&&reel?.probe)await calibrateMovie(reel,m.tracks[0],ctx)
+  if(id!==token||!playing||model!==m)return
   if(videoWanted()&&!document.hidden){
+   if(picture?.local&&reel&&picture.origin!==reel.origin){
+    picture.origin=reel.origin
+    cuePicture(picture,p.clip.a+offset*cfg.speed)
+   }
    if(!picture||picture.line!==idx)preparePicture(p.clip,offset)
    if(picture&&Math.abs(picture.target-p.clip.a-offset*cfg.speed)>.025)cuePicture(picture,p.clip.a+offset*cfg.speed)
    const player=picture
@@ -3072,7 +3137,7 @@ async function storyMP4(ep,signal,progress){
   check(trim>=0&&duration>trim&&duration<4294967296&&origin+(duration-trim)/hz>=ep.b-.03)
   const len=Math.round((duration-trim)*movieScale/hz)
   const header=box(minf,sound?'smhd':'vmhd')
-  function build(position){
+  function build(position,rawAudio=false){
    function timing(type,values,flag){
     const data=[flag,0]
     for(let i=start;i<end;i++){
@@ -3090,9 +3155,9 @@ async function storyMP4(ep,signal,progress){
    tables.push(atom('stsc',ints([0,1,1,end-start,1])),atom('stsz',ints([0,0,end-start,...lengths])),atom('stco',ints([0,1,position])))
    const edit=atom('edts',atom('elst',ints([0,1,len,trim,65536])))
    const info=atom('minf',header,atom('dinf',atom('dref',ints([0,1]),atom('url ',ints([1])))),atom('stbl',...tables))
-   return atom('trak',retime(tkhd,len),edit,atom('mdia',retime(mdhd,duration),box(mdia,'hdlr'),info))
+   return atom('trak',retime(tkhd,rawAudio?Math.round(duration*movieScale/hz):len),rawAudio?new Uint8Array():edit,atom('mdia',retime(mdhd,duration),box(mdia,'hdlr'),info))
   }
-  return {first,finish,origin,bytes,runs,len,build}
+  return {first,finish,origin,bytes,runs,len,build,rawStart:pts(start),rawLength:duration/hz}
  }
  function ints(values){
   const b=new Uint8Array(4*values.length),v=view(b)
@@ -3136,7 +3201,19 @@ async function storyMP4(ep,signal,progress){
   return index
  })
  parts.push(atom('moov',retime(movie,Math.max(...tracks.map(t=>t.len))),...indexes))
- return {origin:video.origin,withAudio:tracks.length===2,file:new Blob(parts,{type:'video/mp4'})}
+ // Decode an audio-only view of the already downloaded samples. Avoid the
+ // player-specific handling of edit lists by retaining the first packet's PTS.
+ const file=new Blob(parts,{type:'video/mp4'})
+ const sound=tracks[1]
+ let probe=null
+ if(sound){
+  const pos=ftyp.length+8
+  const index=atom('moov',retime(movie,Math.round(sound.rawLength*movieScale)),sound.build(pos,true))
+  const payload=file.slice(pos+video.bytes,pos+bytes)
+  probe={origin:sound.rawStart,duration:sound.rawLength,
+   file:new Blob([ftyp,ints([sound.bytes+8,0x6d646174]),payload,index],{type:'audio/mp4'})}
+ }
+ return {origin:video.origin,withAudio:!!sound,file,probe}
 }
 
 // Keep just one selected story in memory. Each row reuses the same object URL.
@@ -3186,7 +3263,7 @@ function cacheStory(){
  const timeout=setTimeout(()=>controller.abort(),75000)
  job.done=storyMP4(ep,controller.signal,n=>reelStatus(job,'loading',n)).then(clip=>{
   if(reel!==job||controller.signal.aborted)throw Error('cancelled')
-  job.origin=clip.origin;job.withAudio=clip.withAudio
+  job.origin=clip.origin;job.withAudio=clip.withAudio;job.probe=clip.probe
   job.url=URL.createObjectURL(clip.file)
   job.state='local'
   reelStatus(job,'verify')
@@ -3261,7 +3338,9 @@ function measurePlayback(p){
   const label=first?'首播':'重听'
   const dropped=start&&end?(end.droppedVideoFrames-start.droppedVideoFrames)+' / '+(end.totalVideoFrames-start.totalVideoFrames):'未知'
   const intervals=frames>1?'，最长帧间隔 '+Math.round(longest)+' ms，画面与播放进度最大差值 '+Math.round(peak*1000)+' ms':''
-  byId(first?'avFirst':'avAgain','第 '+line+' 句 '+label+' · '+(p.nativeID!=null?'视频原声':'独立音频')+' · '+((performance.now()-duration)/1000).toFixed(2)+' s，缓冲 '+waiting+' 次，丢帧 '+dropped+intervals)
+  const shift=reel?.match
+  const cuts='，切点校准 '+(shift?Math.round(shift.shift*1000)+' ms（'+shift.matches+' 处匹配）':'未匹配')+'，句尾误差 '+Math.round(1000*(v.currentTime+p.origin-cur().b))+' ms'
+  byId(first?'avFirst':'avAgain','第 '+line+' 句 '+label+' · '+(p.nativeID!=null?'视频原声':'独立音频')+' · '+((performance.now()-duration)/1000).toFixed(2)+' s，缓冲 '+waiting+' 次，丢帧 '+dropped+intervals+cuts)
  }
  if(first)byId('avAgain','')
 }
@@ -3322,7 +3401,7 @@ function cuePicture(p,seconds){
  try{
   const t=Math.max(0,seconds-p.origin)
   if(t>=v.duration||p.local&&p.origin+v.duration<reel.end-.06)throw Error()
-  if(Math.abs(v.currentTime-t)>.022)v.currentTime=t
+  if(Math.abs(v.currentTime-t)>(p.local ? .002:.022))v.currentTime=t
  }catch{pictureError(p)}
 }
 function preparePicture(clip,skip=0){
@@ -3455,10 +3534,10 @@ function playOriginal(p,clip,id,done){
  const check=()=>{
   if(picture!==p||p.nativeID!==id||id!==token||!playing)return
   const left=(clip.b-p.origin-v.currentTime)/cfg.speed
-  if(left<=.005||v.ended){freezeVideo();done();return}
+  if(left<=.012||v.ended){freezeVideo();done();return}
   if(v.currentTime!==last){last=v.currentTime;moved=performance.now()}
   if(performance.now()-moved>1800){pictureError(p);return}
-  p.stopTimer=setTimeout(check,clamp(left*1000-6,5,120))
+  p.stopTimer=setTimeout(check,clamp(left*1000-17,3,100))
  }
  check()
 }
