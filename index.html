@@ -3363,7 +3363,7 @@ async function storyMP4(ep,signal,progress){
    start=Math.max(0,start-2)
    check(pts(start)<=from+.00001&&from-pts(start)<.5)
   }
-  check(start>=0&&end>start&&ep.a-pts(start)<21&&ep.b-ep.a<=125&&end-start<20000)
+  check(start>=0&&end>start&&ep.a-pts(start)<21&&ep.b-ep.a<=180&&end-start<20000)
   const sampleSize=i=>constant||u32(sizes,20+4*i)
   const count=u32(chunks,12),maps=u32(stsc,12),large=tag(chunks,4)==='co64'
   check(count<=n&&maps&&maps<=count&&u32(stsc,16)===1)
@@ -3496,8 +3496,8 @@ let reel=null
 function reelStatus(job,state,percent=0){
  if(job!==reel)return
  const box=$('reelStatus')
- const message=state==='ready'?'整段已缓存':state==='stream'?'分段播放':state==='verify'?'正在准备画面':'正在缓存整段视频'
- const value=state==='loading'?percent+'%':state==='stream'?'整段预载不可用':stamp(job.end-job.start)
+ const message=state==='ready'?'整段已缓存':state==='stream'?'已切换到分段播放':state==='verify'?'正在准备画面':'正在缓存整段视频'
+ const value=state==='loading'?percent+'%':state==='stream'?'整段未缓存':stamp(job.end-job.start)
  if(box.dataset.state===state&&$('reelValue').textContent===value)return
  box.dataset.state=state
  byId('reelLabel',message);byId('reelValue',value)
@@ -3552,7 +3552,7 @@ function cacheStory(){
  return job
 }
 function initReel(){
- mount.querySelector('.art').insertAdjacentHTML('beforebegin','<div id="reelStatus" hidden><span id="reelLabel"></span><progress id="reelProgress" aria-label="整段视频缓存进度" max="100" value="0"></progress><span id="reelValue"></span><button id="retryReel" hidden>重试</button></div>')
+ mount.querySelector('.art').insertAdjacentHTML('beforebegin','<div id="reelStatus" hidden><span id="reelLabel"></span><progress id="reelProgress" aria-label="整段视频缓存进度" max="100" value="0"></progress><span id="reelValue"></span><button id="retryReel" hidden>重试预载</button></div>')
  $('retryReel').onclick=()=>{
   const resume=playing
   if(resume)halt()
