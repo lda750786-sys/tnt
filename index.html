@@ -792,7 +792,11 @@ function run(){
  if(p.id==='N'&&!cur().n&&!cur().zh){offset=0;renderPhase();return nativeDialog('这一句缺少中文。可以补充译文，或选择 TMTT 直接练习。')}
  if(offset>=p.time-.002)offset=0
  base=offset;begin=msNow();playing=true
- const done=()=>{if(id!==token||!playing)return;offset=0;forward()}
+ const done=()=>{
+  if(id!==token||!playing)return
+  if(checkAV&&model.edition&&mode==='TNT'&&p.id==='T'&&phase>0){reset(idx);return}
+  offset=0;forward()
+ }
  const wait=()=>{timer=setTimeout(done,Math.max(0,p.time-base)*1000)}
  function failed(isN){
   if(id!==token||!playing)return
@@ -3231,9 +3235,40 @@ function pictureStatus(msg){
 }
 // Video and narration start together only after the browser has the sentence.
 // Keep the original narration clock. Never seek in a playing sentence.
+// Optional, on-device playback check. Count stalls and dropped frames only
+// within each English pass, excluding deliberate pauses, rewinds and Chinese.
+const checkAV=new URLSearchParams(location.search).get('checkAV')==='1'
+function measurePlayback(p){
+ if(!checkAV)return
+ const v=p.v,first=phase===0,quality=()=>v.getVideoPlaybackQuality?.()
+ const start=quality(),duration=performance.now(),line=idx+1
+ let waiting=0,last=0,longest=0,frames=0,frameId,peak=0
+ const stall=()=>waiting++
+ const shown=(now,meta)=>{
+  const t=meta.expectedDisplayTime
+  if(last)longest=Math.max(longest,t-last)
+  if(now-t<50)peak=Math.max(peak,Math.abs(v.currentTime-meta.mediaTime))
+  frames++;last=t
+  frameId=v.requestVideoFrameCallback(shown)
+ }
+ if(v.requestVideoFrameCallback)frameId=v.requestVideoFrameCallback(shown)
+ v.addEventListener('waiting',stall)
+ p.finishCheck=()=>{
+  p.finishCheck=null
+  v.removeEventListener('waiting',stall)
+  if(frameId!=null)v.cancelVideoFrameCallback(frameId)
+  const end=quality()
+  const label=first?'首播':'重听'
+  const dropped=start&&end?(end.droppedVideoFrames-start.droppedVideoFrames)+' / '+(end.totalVideoFrames-start.totalVideoFrames):'未知'
+  const intervals=frames>1?'，最长帧间隔 '+Math.round(longest)+' ms，画面与播放进度最大差值 '+Math.round(peak*1000)+' ms':''
+  byId(first?'avFirst':'avAgain','第 '+line+' 句 '+label+' · '+(p.nativeID!=null?'视频原声':'独立音频')+' · '+((performance.now()-duration)/1000).toFixed(2)+' s，缓冲 '+waiting+' 次，丢帧 '+dropped+intervals)
+ }
+ if(first)byId('avAgain','')
+}
 function freezeVideo(){
  const p=picture
  if(!p)return
+ p.finishCheck?.()
  p.runID=null;p.nativeID=null
  p.cancel?.()
  clearTimeout(p.stopTimer)
@@ -3415,6 +3450,7 @@ function awaitPicture(p,id,clip){
 function playOriginal(p,clip,id,done){
  const v=p.v
  let last=v.currentTime,moved=performance.now()
+ measurePlayback(p)
  pictureStatus(phase===0?'视频原声':'视频重听')
  const check=()=>{
   if(picture!==p||p.nativeID!==id||id!==token||!playing)return
@@ -3467,6 +3503,7 @@ function pictureStart(id){
  const p=picture
  if(!p||p.runID!==id||!videoWanted()||!source||!playing||id!==token||step().id!=='T')return
  const clip=step().clip
+ measurePlayback(p)
  p.lastCheck=p.lastRateChange=performance.now()
  pictureStatus(phase===0?'英文原声':'英文重听')
  clearTimeout(p.stopTimer)
@@ -3500,6 +3537,7 @@ function initPicture(){
  mount.querySelector('style').textContent+='#heldFrame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#070e1b;pointer-events:none}'
  $('whole').insertAdjacentHTML('beforebegin','<button id="pictureToggle" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg><span id="pictureLabel">视频 · 开</span></button>')
  mount.querySelector('.art').insertAdjacentHTML('afterend','<div id="film" hidden><div id="filmBar"><b id="filmTitle"></b><button id="expandFilm" type="button" aria-pressed="false">放大</button></div><div id="screenArea"><canvas id="heldFrame" aria-hidden="true" hidden></canvas></div><div id="filmInfo"><span id="pictureStatus"></span><span id="filmRange"></span></div></div>')
+ if(checkAV)$('film').insertAdjacentHTML('afterend','<div style="padding:8px 14px;font-size:13px;background:#edf5ff;color:#234261">播放检测 · 本句重听结束后自动暂停，结果仅在本页显示。<div id="avFirst"></div><div id="avAgain"></div></div>')
  $('expandFilm').onclick=()=>{
   const large=mount.querySelector('.deck').classList.toggle('largeFilm')
   $('expandFilm').setAttribute('aria-pressed',String(large));byId('expandFilm',large?'收起':'放大')
