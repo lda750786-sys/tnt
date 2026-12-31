@@ -2696,10 +2696,195 @@ function refreshCounts(){
  $('dueLabel').hidden=!n
  byId('qCount',doneToday().length+'/3')
 }
+
+// TNT speaking coach. Only explicit actions can send speech or text.
+mount.querySelector('style').textContent+=[
+ '.coachRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}',
+ '.coachRow button,.coachBox button{font-size:.88rem;padding:10px 13px}',
+ '.coachBox{padding:14px;margin:12px 0;border:1px solid #dfe8f6;border-radius:15px;background:#f7faff;overflow-wrap:anywhere}',
+ '.coachBox small,.coachNote{font-size:.82rem;color:#4e6481;line-height:1.6}',
+ '.coachBox strong{display:block;margin:5px 0;line-height:1.45}',
+ '.coachBox p{margin:6px 0}.coachGood{color:#087664;font-weight:600}',
+ '.coachInput{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;font:16px/1.5 inherit;font-family:inherit;font-size:16px;line-height:1.5;border:1px solid #c9d7ec;border-radius:12px;resize:vertical;background:white;color:#203455}',
+ '.coachRow audio{width:100%;height:38px}.coachBox summary{cursor:pointer;font-weight:600}',
+ '.coachRow [hidden],.coachBox [hidden]{display:none}.coachBox .coachInput{background:white}',
+ '#coachStatus,#scoreStatus{font-size:.87rem;color:#31569c;line-height:1.6;overflow-wrap:anywhere}',
+ '.coachRow [data-coach]{background:#e8f0ff;color:#244dbe;font-weight:600}.coachRow [data-coach]:hover{background:#dce8ff}'
+].join('\n')
+const coachHost='https://echo-tnt-coach.listenroom.workers.dev'
+let coachToken=''
+function connectCoach(back){
+ dialog('连接私人反馈服务','<p>仅供站主使用。服务启用后，输入私人连接码。连接码仅保留到本页刷新或关闭。</p>'+
+ '<div class="coachBox"><strong>不要在这里填写 API 密钥</strong><small>OpenAI、阿里云和腾讯云的密钥只配置在私人后端。未连接时仍可录音、回听和复制练习。</small></div>'+
+ field('coachPass','私人连接码','','type="password" autocomplete="off" maxlength="100" placeholder="TNT-…"')+
+ '<p id="coachStatus" role="status"></p><div class="coachRow"><button id="coachReturn">返回</button><button id="coachJoin" class="primary">连接</button>'+(coachToken?'<button id="coachForget">断开</button>':'')+'</div>')
+ $('coachReturn').onclick=back
+ if($('coachForget'))$('coachForget').onclick=()=>{coachToken='';back()}
+ const join=$('coachJoin')
+ join.onclick=async()=>{
+  const pass=$('coachPass').value.trim()
+  if(!/^TNT-[a-f0-9]{64}$/.test(pass))return byId('coachStatus','请使用私人服务生成的连接码。')
+  join.disabled=true;byId('coachStatus','正在检查服务…')
+  try{
+   const r=await coachRequest('status',null,pass)
+   if(join.isConnected&&$('dialog').open){
+    coachToken=pass;back()
+    tip('已连接 · 本月反馈预算余量约 ¥'+r.remaining.toFixed(2))
+   }
+  }catch(e){if(join.isConnected){byId('coachStatus',e.message);join.disabled=false}}
+ }
+}
+async function coachRequest(action,body,pass=coachToken,signal){
+ if(!pass)throw Error('私人服务尚未连接。可先用下方的复制功能练习。')
+ let res
+ try{
+  res=await fetch(coachHost+'/'+action,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+pass},body:JSON.stringify(body||{}),signal:signal||AbortSignal.timeout(60000)})
+ }catch{throw Error('未能连接到私人服务，请检查网络和部署状态。')}
+ const result=await res.json().catch(()=>null)
+ if(!res.ok||!result)throw Error(result?.error||'服务尚未就绪，请稍后重试。')
+ return result
+}
+async function coachPCM(buffer){
+ const size=Math.min(960000,Math.round(buffer.duration*16000))
+ if(size<4800)throw Error('录音太短，请再试一次。')
+ const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,size,16000)
+ const src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);src.start()
+ const data=(await ctx.startRendering()).getChannelData(0),bytes=new Uint8Array(size*2),view=new DataView(bytes.buffer)
+ for(let i=0;i<size;i++)view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,data[i]))*32767),true)
+ let raw=''
+ for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return btoa(raw)
+}
+const coachSettings=()=>'<button id="coachSettings">'+(coachToken?'已连接 · 管理':'连接私人服务')+'</button>'
+function coachPractice(i,question,draft={}){
+ const label='第 '+(i+1)+' 问', context=model.title.slice(0,180)
+ const key='coach:v1:'+JSON.stringify([lessonID(),question])
+ const previous=readOwn(key,[])
+ let history=Array.isArray(previous)?previous:[]
+ let recording=draft.blob, url='',rec,stream,clock,busy=false,controller=new AbortController()
+ dialog('口语练习 · '+label,'<div class="studioInfo">'+esc(context)+'</div>'+
+ '<div class="coachBox"><small>'+['理解','观点','联系实际'][i]+'</small><strong lang="en">'+esc(question)+'</strong></div>'+
+ '<div class="coachRow"><button id="replyMic" class="primary">'+icon('mic')+'开始录音</button><span id="replyTime" class="coachNote">最长 60 秒</span><audio id="replyAudio" controls hidden></audio></div>'+
+ '<div class="coachRow"><button class="alt" id="transcribe" disabled>千问转写</button>'+coachSettings()+'</div>'+
+ '<label for="replyText"><b>我的回答</b></label><textarea rows="4" id="replyText" class="coachInput" maxlength="1500" placeholder="直接输入英文，或先录音再转写。核对后再提交。">'+esc(draft.answer||'')+'</textarea>'+
+ '<div class="coachRow"><button id="gptReview" class="primary">GPT 点评</button><button id="copyReply">复制给 ChatGPT</button><button id="replyBack">返回三问</button></div>'+
+ '<div id="coachStatus" role="status"></div><p class="coachNote">录音仅临时保留。点转写才发送录音到阿里云，点点评才发送标题、题目与回答文字到 OpenAI。两项均按量计费。每题最近两次点评保存在本机。</p>'+
+ '<div id="coachManual"></div><div id="coachHistory"></div>')
+ const mic=$('replyMic'),player=$('replyAudio'),answer=$('replyText'),transcribe=$('transcribe'),review=$('gptReview'),copy=$('copyReply'),settings=$('coachSettings')
+ const live=()=>mic.isConnected&&$('dialog').open&&!controller.signal.aborted
+ const status=s=>{if(live())byId('coachStatus',s)}
+ function release(){clearInterval(clock);stream?.getTracks().forEach(t=>t.stop());stream=null}
+ disposeStudio=()=>{
+  controller.abort()
+  if(rec){rec.onstop=rec.onerror=null;if(rec.state==='recording')rec.stop()}
+  release();player.pause();if(url)URL.revokeObjectURL(url)
+ }
+ function showRecording(blob){
+  if(url)URL.revokeObjectURL(url)
+  recording=blob;url=URL.createObjectURL(blob);player.src=url;player.hidden=false
+ }
+ function update(){
+  const running=rec?.state==='recording'
+  mic.disabled=busy&&!running
+  mic.textContent=running?'结束录音':recording?'重新录音':'开始录音'
+  transcribe.disabled=busy||!recording;review.disabled=busy||!answer.value.trim()
+  settings.disabled=copy.disabled=answer.disabled=busy
+ }
+ const back=()=>coachPractice(i,question,{blob:recording,answer:answer.value})
+ settings.onclick=()=>connectCoach(back)
+ $('replyBack').onclick=discussion
+ answer.oninput=()=>{update();$('coachManual').replaceChildren()}
+ if(recording)showRecording(recording)
+ mic.onclick=async()=>{
+  if(rec?.state==='recording'){rec.stop();clearInterval(clock);update();return}
+  if(busy)return
+  player.pause();busy=true;update()
+  try{
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error()
+   stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(!live()){release();return}
+   rec=new MediaRecorder(stream)
+   const parts=[],start=Date.now()
+   rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+   rec.onerror=()=>{rec.onstop=null;release();busy=false;rec=null;update();status('录音中断，请重试。')}
+   rec.onstop=()=>{
+    release();if(!live())return
+    if(parts.length&&Date.now()-start>=350){
+     showRecording(new Blob(parts,{type:rec.mimeType}))
+     status('已录好。可回听后转写，或直接输入。')
+    }else status('录音太短，请重试。')
+    busy=false;rec=null;update()
+   }
+   rec.start();status('正在录音…');update()
+   clock=setInterval(()=>{
+    const t=(Date.now()-start)/1000
+    byId('replyTime',Math.min(t,60).toFixed(1)+' s')
+    if(t>=60&&rec?.state==='recording')mic.click()
+   },200)
+  }catch{release();busy=false;rec=null;update();status('请允许浏览器使用麦克风，或直接输入回答。')}
+ }
+ async function run(task){
+  if(busy)return
+  if(!coachToken){status('尚未连接私人服务。可以直接输入回答并复制给 ChatGPT。');return}
+  busy=true;player.pause();update()
+  try{await task()}catch(e){status(e.message)}finally{busy=false;if(live())update()}
+ }
+ transcribe.onclick=()=>{
+  if(answer.value.trim()&&!confirm('用新转写替换当前文字？'))return
+  run(async()=>{
+   status('正在转写，请稍候…')
+   const pcm=await coachPCM((await decode(recording)).buffer)
+   if(!live())return
+   const r=await coachRequest('asr',{pcm},coachToken,AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]))
+   if(!live())return
+   answer.value=r.text;$('coachManual').replaceChildren();status('请核对转写，尤其是人名、数字和专有名词。')
+  })
+ }
+ const payload=()=>({title:context,question,answer:answer.value.trim()})
+ function report(r){
+  return '<div class="coachBox"><small>我的回答</small><p>'+esc(r.answer)+'</p><strong>表达反馈</strong><p>'+esc(r.summary)+'</p>'+
+   r.fixes.map(f=>'<p><small>'+esc(f.kind)+'</small> · '+esc(f.original)+'</p><strong class="coachGood">'+esc(f.better)+'</strong><p>'+esc(f.why)+'</p>').join('')+
+   '<h3>再说一遍</h3><p lang="en">'+esc(r.version)+'</p></div>'
+ }
+ function render(){
+  const area=$('coachHistory'),latest=history[0]
+  if(!latest){area.replaceChildren();return}
+  const chunks=latest.chunks.map(c=>[c.text,c.hint,c.example])
+  area.innerHTML='<h3>最近一次 · GPT-5.4 mini</h3>'+report(latest)+(chunks.length?'<h3>点语块加入个人表达库</h3>'+suggestions(chunks):'')+
+   (history[1]?'<details class="coachBox"><summary>对照上一次回答</summary>'+report(history[1])+'</details>':'')+
+   '<div class="coachRow"><button class="alt" id="coachRetry">再答一次</button><button id="coachClear">删除本题点评</button></div>'
+  bindSuggestions(chunks,back)
+  $('coachRetry').onclick=()=>coachPractice(i,question)
+  $('coachClear').onclick=()=>{if(confirm('删除本机保存的本题点评？已收藏的语块会保留。')){if(writeOwn(key,[])){history=[];render()}else status('未能清除记录。')}}
+ }
+ review.onclick=()=>run(async()=>{
+  const data=payload()
+  if(data.answer.length>1500)throw Error('回答超过 1500 个字符，请精简后再试。')
+  status('GPT 正在阅读你的回答…')
+  const r=await coachRequest('feedback',data,coachToken,AbortSignal.any([controller.signal,AbortSignal.timeout(60000)]))
+  if(!live())return
+  history=[{...r.feedback,answer:data.answer},...history].slice(0,2)
+  const saved=writeOwn(key,history)
+  const state=talkData(),k=focusKey()
+  state.done[k]=[...new Set([...(state.done[k]||[]),i])]
+  writeOwn('questions',state);refreshCounts();render()
+  status((saved?'已完成。':'本机存储已满，本次未保存。')+'本月反馈预算余量约 ¥'+r.remaining.toFixed(2))
+  $('coachHistory').scrollIntoView({block:'start'})
+ })
+ copy.onclick=async()=>{
+  const data=payload()
+  const prompt='请当我的英语口语教练。我将回答这道新闻讨论题。保留原意和口语语气，最多挑三处有价值的语法错误或不自然表达，分别列出原话、地道替换和一句中文提示。给一版自然的完整回答、两个可迁移的语块和例句，最后让我再说一次。仅凭文字不要评价发音。\n'+JSON.stringify(data)
+  try{await navigator.clipboard.writeText(prompt);status(data.answer?'已复制题目和回答，可粘贴给 ChatGPT。':'已复制题目和练习要求，可在 ChatGPT 中口头回答。')}
+  catch{if(live()){$('coachManual').innerHTML='<textarea class="coachInput" rows="5" readonly>'+esc(prompt)+'</textarea>';$('coachManual').firstChild.select();status('请手动复制选中的内容。')}}
+ }
+ render();update()
+}
+
 function discussion(){
  const {q,chunks}=practice(), done=doneToday(), date=dateText(dayNumber())
  dialog('每日三问','<div class="studioInfo">'+date+' · '+esc(model.title)+'</div>'+
- q.map((t,i)=>'<section class="prompt"><div class="row studioTitle"><b>0'+(i+1)+'　'+['理解','观点','联系实际'][i]+'</b><button data-done="'+i+'" aria-pressed="'+done.includes(i)+'">'+(done.includes(i)?'✓ 已回答':'标记已答')+'</button></div><strong lang="en">'+esc(t)+'</strong><details><summary>表达提示</summary>'+esc(['In a nutshell, …','The way I see it, …','If I were in that situation, …'][i])+'</details></section>').join('')+
+ q.map((t,i)=>'<section class="prompt"><div class="row studioTitle"><b>0'+(i+1)+'　'+['理解','观点','联系实际'][i]+'</b><button data-done="'+i+'" aria-pressed="'+done.includes(i)+'">'+(done.includes(i)?'✓ 已回答':'标记已答')+'</button></div><strong lang="en">'+esc(t)+'</strong><details><summary>表达提示</summary>'+esc(['In a nutshell, …','The way I see it, …','If I were in that situation, …'][i])+'</details><div class="coachRow"><button data-coach="'+i+'">'+icon('mic')+'录音回答 · GPT 点评</button></div></section>').join('')+
  '<h3>试着用上这些语块</h3>'+suggestions(chunks)+'<p>点语块查看例句，加入个人表达库。进度按北京时间每日更新。</p>')
  all('[data-done]').forEach(b=>b.onclick=()=>{
   if(date!==dateText(dayNumber()))return discussion()
@@ -2710,6 +2895,7 @@ function discussion(){
   if(!writeOwn('questions',state))return tip('无法保存答题进度，请检查浏览器存储。')
   b.setAttribute('aria-pressed',yes);b.textContent=yes?'✓ 已回答':'标记已答';refreshCounts()
  })
+ all('[data-coach]').forEach(b=>b.onclick=()=>coachPractice(+b.dataset.coach,q[+b.dataset.coach]))
  bindSuggestions(chunks,discussion)
 }
 mount.querySelector('style').textContent+="\n.storyFoot>span{flex:1;min-width:0}\n.storyFoot{gap:2px}\n.storyFoot .deleteStory{color:#b44744}\n.storyFoot .deleteStory:hover{background:#fff0ef}\n#trashToggle,#undoRemoval{color:#2854c7;font-size:.83rem;padding:7px 8px}\n.newsActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}\n.newsActions #refreshReport{margin-right:auto;font-size:.8rem}\n#removeNotice,.removedRow{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}\n#removeNotice{background:#edf4ff;border-radius:10px;color:#39537b;padding:4px 6px 4px 12px;font-size:.84rem;margin-top:10px}\n.removedRow{padding:13px;border:1px solid #e1e8f4;border-radius:12px;font-size:.92rem}\n.removedRow small{display:block;color:var(--muted)}\n#emptyNews{text-align:center;padding:clamp(38px,12vh,125px) 12px}\n#emptyNews h2{font-size:1.2rem}\n#emptyNews p{color:var(--muted);font-size:.9rem;margin:12px 0 22px}\n#emptyNews .row{justify-content:center;gap:12px}\n@media(max-width:520px){\n .newsActions #refreshReport{width:100%}\n .newsActions #refreshNews{margin-left:auto}\n .storyFoot button{padding:8px 6px}\n}\n"
@@ -3112,11 +3298,33 @@ function compareDialog(){
  '<div class="takePanel mine"><button id="listenMine" disabled>'+icon('play')+'我的<small id="lenMine"></small></button><canvas width="600" height="76" id="waveMine" aria-label="我的录音波形"></canvas></div>'+
  '<p id="takeState" role="status">先听'+label+'，再录一句。结束后自动对比。</p>'+
  '<div class="takeActions"><button id="recordTake" class="primary">开始录音</button><button class="alt" id="pairTake" disabled>'+label+' → 我的</button><button id="clearTake" disabled>删除</button></div>'+
- '<p class="hint">'+(synthetic?'示范由设备朗读，不显示模拟波形。':'两条波形使用相同的时间刻度，可对照停顿和节奏。')+'每句只保留最近一次录音，最长 60 秒。录音仅存此浏览器，不上传。关闭窗口会放弃正在录的内容。</p>')
+ '<p class="hint">'+(synthetic?'示范由设备朗读，不显示模拟波形。':'两条波形使用相同的时间刻度，可对照停顿和节奏。')+'每句只保留最近一次录音，最长 60 秒。普通回听仅在本机进行。关闭窗口会放弃正在录的内容。</p>'+
+ '<div class="coachRow"><button id="scoreTake" class="alt" disabled>智聆发音评测</button>'+coachSettings()+'</div><div id="scoreStatus" role="status"></div><p class="coachNote">仅点评测才会将本句录音与英文原句发送到腾讯云，按量计费。每句最多 30 词。</p>')
  const active=()=>disposeStudio===dispose&&$('dialog').open
  let take=null,stream=null,rec=null,node=null,utter=null,clock=0,timeout=0,seq=0,busy=false,revision=0
  const ref=$('listenRef'),mine=$('listenMine'),pair=$('pairTake'),mic=$('recordTake'),del=$('clearTake')
  const status=t=>{if(active())byId('takeState',t)}
+ const score=$('scoreTake'),scoreBox=$('scoreStatus'),manage=$('coachSettings'),scoreController=new AbortController()
+ manage.onclick=()=>connectCoach(compareDialog)
+ score.onclick=async()=>{
+  if(!take||busy)return
+  const text=(line.en||'').trim()
+  if(!text||text.split(/\s+/).length>30)return status('句子评测需要 1–30 个英文单词，请先调整切分。')
+  if(!coachToken)return status('请先连接私人服务，普通回听无需连接。')
+  stopSound();busy=true;display();scoreBox.textContent='智聆正在分析发音…'
+  try{
+   const pcm=await coachPCM(take)
+   if(!active())return
+   const r=await coachRequest('score',{text,pcm},coachToken,AbortSignal.any([scoreController.signal,AbortSignal.timeout(60000)]))
+   if(!active())return
+   const pct=n=>n==null?'—':Math.round(n)+'%'
+   scoreBox.innerHTML='<div class="coachBox"><strong>准确度 '+pct(r.accuracy)+' · 流利度 '+pct(r.fluency)+' · 完整度 '+pct(r.completion)+'</strong>'+
+    (r.words.length?'<small>建议回听的词</small>'+r.words.map(w=>'<p>'+esc(w.word)+' · '+(w.missing?'可能漏读':pct(w.score))+(w.phone?' · 关注音素 '+esc(w.phone):'')+'</p>').join(''):'<small>暂无需要单独复听的词。</small>')+
+    '<small>机器评估仅供参考。剩余反馈预算约 ¥'+r.remaining.toFixed(2)+'</small></div>'
+  }catch(e){if(active())scoreBox.textContent=e.message}
+  finally{busy=false;display()}
+ }
+
  function stopSound(){
   seq++
   clearTimeout(timeout)
@@ -3129,13 +3337,14 @@ function compareDialog(){
   stream=null
  }
  function dispose(){
-  stopSound()
+  scoreController.abort();stopSound()
   if(rec){rec.onstop=rec.onerror=null;if(rec.state!=='inactive')try{rec.stop()}catch{}}
   release()
  }
  disposeStudio=dispose
  function display(){
   if(!active())return
+  score.disabled=busy||!take;manage.disabled=busy
   ref.disabled=busy
   mine.disabled=pair.disabled=del.disabled=busy||!take
   mic.disabled=busy&&rec?.state!=='recording'
@@ -3183,7 +3392,7 @@ function compareDialog(){
  ref.onclick=()=>play('ref');mine.onclick=()=>play('mine');pair.onclick=()=>play('ref',true)
  del.onclick=async()=>{
   if(!confirm('删除本句的录音？'))return
-  revision++;stopSound();busy=true;display()
+  revision++;scoreBox.textContent='';stopSound();busy=true;display()
   try{await takeStore(key,'delete');take=null;status('本句录音已删除。')}
   catch{status('删除失败，请检查浏览器存储权限。')}
   busy=false;display()
@@ -3217,7 +3426,7 @@ function compareDialog(){
      const buffer=await decodeTake(blob)
      if(!active())return
      if(buffer.duration<.25)throw Error()
-     revision++;take=buffer
+     revision++;scoreBox.textContent='';take=buffer
      await takeStore(key,'put',blob).catch(()=>{throw Error('storage')})
      if(active())play('ref',true)
     }catch(e){status(e.message==='storage'?'存储不可用，本次可临时回听。':'录音过短或格式不支持，请再录一次。')}
